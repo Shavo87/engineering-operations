@@ -24,18 +24,24 @@ export function GlobalTimeRangeControl() {
       size="small"
       sx={{
         '& .MuiToggleButton-root': {
-          px: 1.5,
-          py: 0.5,
+          px: 1.25,
+          py: 0.4,
           fontSize: 12,
-          fontWeight: 600,
-          color: 'rgba(255,255,255,0.7)',
-          borderColor: 'rgba(255,255,255,0.3)',
+          fontWeight: 500,
+          color: 'text.secondary',
+          borderColor: 'divider',
+          textTransform: 'none',
           '&.Mui-selected': {
-            bgcolor: 'rgba(255,255,255,0.15)',
+            bgcolor: 'primary.main',
             color: '#fff',
+            borderColor: 'primary.main',
+            fontWeight: 600,
+            '&:hover': {
+              bgcolor: 'primary.dark',
+            },
           },
           '&:hover': {
-            bgcolor: 'rgba(255,255,255,0.1)',
+            bgcolor: 'grey.100',
           },
         },
       }}
