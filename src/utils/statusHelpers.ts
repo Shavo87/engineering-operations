@@ -1,4 +1,4 @@
-import type { HealthStatus, Severity, VulnerabilityMetric, ApplicationSummary } from '../types'
+import type { HealthStatus, Severity, TimeRange, VulnerabilityMetric, ApplicationSummary } from '../types'
 
 // ─── Color Constants ──────────────────────────────────────────────────────────
 
@@ -144,4 +144,26 @@ export function averageJourneyScore(summaries: ApplicationSummary[]): number {
   return Math.round(
     summaries.reduce((sum, s) => sum + s.journeyScore, 0) / summaries.length,
   )
+}
+
+// ─── Time range helpers ───────────────────────────────────────────────────────
+
+export function timeRangeToDays(range: TimeRange): number {
+  switch (range) {
+    case '7d':  return 7
+    case '30d': return 30
+    case '90d': return 90
+    case '6m':  return 180
+    case '1y':  return 365
+  }
+}
+
+export function timeRangeToLabel(range: TimeRange): string {
+  switch (range) {
+    case '7d':  return 'Last 7 days'
+    case '30d': return 'Last 30 days'
+    case '90d': return 'Last 90 days'
+    case '6m':  return 'Last 6 months'
+    case '1y':  return 'Last year'
+  }
 }

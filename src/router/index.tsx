@@ -3,8 +3,9 @@ import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { Box, CircularProgress } from '@mui/material'
 import { AppShell } from '../components/layout/AppShell'
 
-const PortfolioOverview = lazy(() => import('../pages/PortfolioOverview'))
+const PortfolioOverview   = lazy(() => import('../pages/PortfolioOverview'))
 const ApplicationOverview = lazy(() => import('../pages/ApplicationOverview'))
+const Reports             = lazy(() => import('../pages/Reports'))
 
 function PageLoader() {
   return (
@@ -37,6 +38,14 @@ export const router = createBrowserRouter([
         element: (
           <Suspense fallback={<PageLoader />}>
             <ApplicationOverview />
+          </Suspense>
+        ),
+      },
+      {
+        path: '/reports',
+        element: (
+          <Suspense fallback={<PageLoader />}>
+            <Reports />
           </Suspense>
         ),
       },

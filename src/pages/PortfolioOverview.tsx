@@ -293,11 +293,24 @@ const SORT_OPTIONS: { label: string; value: SortField }[] = [
   { label: 'Change Failure Rate', value: 'changeFailureRate' },
 ]
 
+type HealthFilter = 'all' | 'critical' | 'warning' | 'healthy'
+
 export default function PortfolioOverview() {
   const { data: portfolio, isLoading: portfolioLoading } = usePortfolio('portfolio-001')
   const { data: summaries, isLoading: summariesLoading } = useApplicationSummaries()
   const { filters, setSearchQuery, setSortBy, toggleSortDirection } = useDashboardStore()
   const [tab, setTab] = useState(0)
+  const [healthFilter, setHealthFilter] = useState<HealthFilter>('all')
+
+  // Count apps per health status for chip badges
+  const healthCounts = useMemo(() => {
+    if (!summaries) return { critical: 0, warning: 0, healthy: 0 }
+    return {
+      critical: summaries.filter((s) => s.healthStatus === 'critical').length,
+      warning:  summaries.filter((s) => s.healthStatus === 'warning').length,
+      healthy:  summaries.filter((s) => s.healthStatus === 'healthy').length,
+    }
+  }, [summaries])
 
   const filtered = useMemo(() => {
     if (!summaries) return []
@@ -305,6 +318,9 @@ export default function PortfolioOverview() {
       s.name.toLowerCase().includes(filters.searchQuery.toLowerCase()) ||
       s.owner.toLowerCase().includes(filters.searchQuery.toLowerCase()),
     )
+    if (healthFilter !== 'all') {
+      result = result.filter((s) => s.healthStatus === healthFilter)
+    }
     result = [...result].sort((a, b) => {
       const field = filters.sortBy
       const av = a[field as keyof ApplicationSummary] as number | string
@@ -314,7 +330,7 @@ export default function PortfolioOverview() {
       return cmp
     })
     return result
-  }, [summaries, filters])
+  }, [summaries, filters, healthFilter])
 
   if (portfolioLoading) {
     return (
@@ -420,6 +436,32 @@ export default function PortfolioOverview() {
             <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto' }}>
               Showing {filtered.length} of {summaries?.length ?? 0}
             </Typography>
+          </Box>
+
+          {/* Health filter chips */}
+          <Box display="flex" gap={1} mb={2} flexWrap="wrap">
+            {(
+              [
+                { key: 'all',      label: 'All',      count: summaries?.length ?? 0, color: undefined },
+                { key: 'critical', label: 'Critical', count: healthCounts.critical,   color: 'error'   },
+                { key: 'warning',  label: 'Warning',  count: healthCounts.warning,    color: 'warning' },
+                { key: 'healthy',  label: 'Healthy',  count: healthCounts.healthy,    color: 'success' },
+              ] as const
+            ).map(({ key, label, count, color }) => (
+              <Chip
+                key={key}
+                label={`${label}  ${count}`}
+                size="small"
+                color={healthFilter === key ? color : 'default'}
+                variant={healthFilter === key ? 'filled' : 'outlined'}
+                onClick={() => setHealthFilter(key)}
+                sx={{
+                  fontWeight: healthFilter === key ? 700 : 400,
+                  cursor: 'pointer',
+                  '& .MuiChip-label': { gap: 1 },
+                }}
+              />
+            ))}
           </Box>
 
           {summariesLoading ? (
