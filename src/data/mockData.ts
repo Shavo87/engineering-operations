@@ -7,18 +7,44 @@ import type {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
+type TrendDir = 'up' | 'down' | 'stable'
+
+/**
+ * Generates 365 days of history with two distinct phases:
+ *   earlyTrend  — direction for days 365–30 (the historical window)
+ *   recentTrend — direction for the last 30 days
+ *
+ * This makes 7D vs 1Y trend arrows meaningfully different.
+ * The series ends near `baseValue` regardless of trend choices.
+ */
 function generateTimeSeries(
   baseValue: number,
   volatility: number,
-  days = 30,
+  earlyTrend: TrendDir = 'stable',
+  recentTrend: TrendDir = 'stable',
+  days = 365,
 ): TimeSeriesPoint[] {
+  const RECENT_CUTOFF = 30
+  const earlyDays = days - RECENT_CUTOFF
+
+  // Per-step bias for each phase
+  const earlyBias   = earlyTrend   === 'up' ?  volatility * 0.12
+                    : earlyTrend   === 'down' ? -volatility * 0.12 : 0
+  const recentBias  = recentTrend  === 'up' ?  volatility * 0.35
+                    : recentTrend  === 'down' ? -volatility * 0.35 : 0
+
+  // Work backwards: estimate where we need to start so we end near baseValue
+  const totalDrift = earlyBias * earlyDays + recentBias * RECENT_CUTOFF
+  let current = Math.max(1, baseValue - totalDrift)
+
   const result: TimeSeriesPoint[] = []
-  let current = baseValue
-  const now = new Date('2026-02-24')
+  const now = new Date('2026-02-25')
+
   for (let i = days - 1; i >= 0; i--) {
     const date = new Date(now)
     date.setDate(date.getDate() - i)
-    current = Math.max(0, current + (Math.random() - 0.5) * volatility)
+    const bias = i < RECENT_CUTOFF ? recentBias : earlyBias
+    current = Math.max(0, current + bias + (Math.random() - 0.5) * volatility)
     result.push({
       date: date.toISOString().split('T')[0],
       value: Math.round(current),
@@ -27,17 +53,34 @@ function generateTimeSeries(
   return result
 }
 
-function generateChangeHistory(days = 30) {
+function generateChangeHistory(
+  earlyTrend: TrendDir = 'stable',
+  recentTrend: TrendDir = 'stable',
+  days = 365,
+) {
+  const RECENT_CUTOFF = 30
   const result: Array<{ date: string; mtr: number; failureRate: number; deployCount: number }> = []
-  const now = new Date('2026-02-24')
+  const now = new Date('2026-02-25')
+
+  let mtr  = 5
+  let fail = 15
+  let deps = 3
+
   for (let i = days - 1; i >= 0; i--) {
     const date = new Date(now)
     date.setDate(date.getDate() - i)
+    const isRecent = i < RECENT_CUTOFF
+    const bias = isRecent ? recentTrend : earlyTrend
+
+    mtr  = Math.max(0.5, mtr  + (bias === 'up' ? 0.3 : bias === 'down' ? -0.15 : 0) + (Math.random() - 0.5) * 1.5)
+    fail = Math.max(0,   fail + (bias === 'up' ? 1.2 : bias === 'down' ? -0.6 : 0)  + (Math.random() - 0.5) * 5)
+    deps = Math.max(0,   deps + (bias === 'up' ? -0.1 : bias === 'down' ? 0.2 : 0)  + (Math.random() - 0.5) * 1)
+
     result.push({
       date: date.toISOString().split('T')[0],
-      mtr: Math.round(Math.random() * 4 + 0.5),
-      failureRate: Math.round(Math.random() * 20),
-      deployCount: Math.round(Math.random() * 5),
+      mtr:         Math.round(mtr * 10) / 10,
+      failureRate: Math.round(fail),
+      deployCount: Math.round(deps),
     })
   }
   return result
@@ -46,7 +89,7 @@ function generateChangeHistory(days = 30) {
 // ─── Mock Applications ────────────────────────────────────────────────────────
 
 export const MOCK_APPLICATIONS: Application[] = [
-  // ── 1. Customer Portal — CRITICAL ──────────────────────────────────────────
+  // ── 1. Customer Portal — CRITICAL (stable history, sharp recent worsening) ──
   {
     id: 'app-001',
     name: 'Customer Portal',
@@ -66,7 +109,8 @@ export const MOCK_APPLICATIONS: Application[] = [
         { severity: 'low', total: 35, outsideSLA: 0, withinSLA: 35 },
       ],
       trend: 'up',
-      history: generateTimeSeries(100, 20),
+      // historically stable, then sharp spike in last 30 days
+      history: generateTimeSeries(100, 20, 'stable', 'up'),
     },
     incidents: {
       openCount: 6,
@@ -74,7 +118,8 @@ export const MOCK_APPLICATIONS: Application[] = [
       p2Count: 2,
       mttr: 18,
       trend: 'up',
-      history: generateTimeSeries(5, 3),
+      // was slowly improving, now escalating again
+      history: generateTimeSeries(5, 3, 'down', 'up'),
     },
     endOfLife: {
       totalCount: 14,
@@ -83,24 +128,27 @@ export const MOCK_APPLICATIONS: Application[] = [
       expiredCount: 5,
       expiringWithin90Days: 4,
       trend: 'up',
-      history: generateTimeSeries(12, 3),
+      // EOL items accumulating recently
+      history: generateTimeSeries(12, 3, 'stable', 'up'),
     },
     journeyScores: {
       overallScore: 41,
       trend: 'down',
-      history: generateTimeSeries(50, 8),
+      // consistently declining across the full year
+      history: generateTimeSeries(50, 8, 'down', 'down'),
       journeys: [
-        { journeyId: 'j1', journeyName: 'Login & Auth', score: 35, trend: 'down', history: generateTimeSeries(40, 5) },
-        { journeyId: 'j2', journeyName: 'Account Management', score: 42, trend: 'down', history: generateTimeSeries(48, 6) },
-        { journeyId: 'j3', journeyName: 'Product Browse', score: 50, trend: 'stable', history: generateTimeSeries(50, 4) },
-        { journeyId: 'j4', journeyName: 'Checkout', score: 37, trend: 'down', history: generateTimeSeries(45, 7) },
+        { journeyId: 'j1', journeyName: 'Login & Auth',       score: 35, trend: 'down',   history: generateTimeSeries(40, 5, 'down', 'down') },
+        { journeyId: 'j2', journeyName: 'Account Management', score: 42, trend: 'down',   history: generateTimeSeries(48, 6, 'stable', 'down') },
+        { journeyId: 'j3', journeyName: 'Product Browse',     score: 50, trend: 'stable', history: generateTimeSeries(50, 4, 'stable', 'stable') },
+        { journeyId: 'j4', journeyName: 'Checkout',           score: 37, trend: 'down',   history: generateTimeSeries(45, 7, 'down', 'down') },
       ],
     },
     defects: {
       available: true,
       totalCount: 48,
       trend: 'up',
-      history: generateTimeSeries(40, 10),
+      // defects spiking recently
+      history: generateTimeSeries(40, 10, 'stable', 'up'),
       byPriority: [
         { priority: 'P1', total: 5, outsideSLA: 5 },
         { priority: 'P2', total: 12, outsideSLA: 8 },
@@ -113,7 +161,8 @@ export const MOCK_APPLICATIONS: Application[] = [
       overdueCount: 7,
       approachingDueCount: 3,
       trend: 'up',
-      history: generateTimeSeries(9, 3),
+      // exceptions accumulating in last 30 days
+      history: generateTimeSeries(9, 3, 'stable', 'up'),
       byRiskLevel: [
         { riskLevel: 'high', count: 4, overdueCount: 4 },
         { riskLevel: 'medium', count: 5, overdueCount: 3 },
@@ -126,13 +175,14 @@ export const MOCK_APPLICATIONS: Application[] = [
       failureRate: 28,
       leadTime: 96,
       trend: 'down',
-      history: generateChangeHistory(),
+      // change quality getting worse recently (up = worse for failure rate)
+      history: generateChangeHistory('stable', 'up'),
     },
     resiliency: { available: false },
     observability: { available: false },
   },
 
-  // ── 2. Payment Gateway — CRITICAL ──────────────────────────────────────────
+  // ── 2. Payment Gateway — CRITICAL (stable, then recent spike) ───────────────
   {
     id: 'app-002',
     name: 'Payment Gateway',
@@ -152,7 +202,8 @@ export const MOCK_APPLICATIONS: Application[] = [
         { severity: 'low', total: 24, outsideSLA: 0, withinSLA: 24 },
       ],
       trend: 'stable',
-      history: generateTimeSeries(85, 12),
+      // was stable all year, recent uptick
+      history: generateTimeSeries(85, 12, 'stable', 'up'),
     },
     incidents: {
       openCount: 4,
@@ -160,7 +211,8 @@ export const MOCK_APPLICATIONS: Application[] = [
       p2Count: 3,
       mttr: 22,
       trend: 'stable',
-      history: generateTimeSeries(4, 2),
+      // recent escalation after stable year
+      history: generateTimeSeries(4, 2, 'stable', 'up'),
     },
     endOfLife: {
       totalCount: 9,
@@ -169,24 +221,25 @@ export const MOCK_APPLICATIONS: Application[] = [
       expiredCount: 3,
       expiringWithin90Days: 2,
       trend: 'stable',
-      history: generateTimeSeries(9, 2),
+      history: generateTimeSeries(9, 2, 'stable', 'stable'),
     },
     journeyScores: {
       overallScore: 55,
       trend: 'stable',
-      history: generateTimeSeries(55, 6),
+      // stable historically but slight recent dip
+      history: generateTimeSeries(55, 6, 'stable', 'down'),
       journeys: [
-        { journeyId: 'j1', journeyName: 'Payment Init', score: 60, trend: 'stable', history: generateTimeSeries(60, 4) },
-        { journeyId: 'j2', journeyName: 'Auth & Verify', score: 52, trend: 'down', history: generateTimeSeries(58, 5) },
-        { journeyId: 'j3', journeyName: 'Settlement', score: 58, trend: 'stable', history: generateTimeSeries(58, 3) },
-        { journeyId: 'j4', journeyName: 'Refunds', score: 49, trend: 'down', history: generateTimeSeries(55, 6) },
+        { journeyId: 'j1', journeyName: 'Payment Init',  score: 60, trend: 'stable', history: generateTimeSeries(60, 4, 'stable', 'stable') },
+        { journeyId: 'j2', journeyName: 'Auth & Verify', score: 52, trend: 'down',   history: generateTimeSeries(58, 5, 'stable', 'down') },
+        { journeyId: 'j3', journeyName: 'Settlement',    score: 58, trend: 'stable', history: generateTimeSeries(58, 3, 'stable', 'stable') },
+        { journeyId: 'j4', journeyName: 'Refunds',       score: 49, trend: 'down',   history: generateTimeSeries(55, 6, 'stable', 'down') },
       ],
     },
     defects: {
       available: true,
       totalCount: 31,
       trend: 'stable',
-      history: generateTimeSeries(30, 7),
+      history: generateTimeSeries(30, 7, 'stable', 'up'),
       byPriority: [
         { priority: 'P1', total: 3, outsideSLA: 2 },
         { priority: 'P2', total: 8, outsideSLA: 4 },
@@ -199,7 +252,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       overdueCount: 4,
       approachingDueCount: 2,
       trend: 'stable',
-      history: generateTimeSeries(7, 2),
+      history: generateTimeSeries(7, 2, 'stable', 'stable'),
       byRiskLevel: [
         { riskLevel: 'high', count: 3, overdueCount: 3 },
         { riskLevel: 'medium', count: 4, overdueCount: 1 },
@@ -212,13 +265,13 @@ export const MOCK_APPLICATIONS: Application[] = [
       failureRate: 22,
       leadTime: 72,
       trend: 'stable',
-      history: generateChangeHistory(),
+      history: generateChangeHistory('stable', 'up'),
     },
     resiliency: { available: false },
     observability: { available: false },
   },
 
-  // ── 3. Inventory Manager — WARNING ──────────────────────────────────────────
+  // ── 3. Inventory Manager — WARNING (was worsening, now improving) ────────────
   {
     id: 'app-003',
     name: 'Inventory Manager',
@@ -238,7 +291,8 @@ export const MOCK_APPLICATIONS: Application[] = [
         { severity: 'low', total: 14, outsideSLA: 0, withinSLA: 14 },
       ],
       trend: 'down',
-      history: generateTimeSeries(60, 10),
+      // was climbing all year, now actively being remediated (recent drop)
+      history: generateTimeSeries(60, 10, 'up', 'down'),
     },
     incidents: {
       openCount: 3,
@@ -246,7 +300,8 @@ export const MOCK_APPLICATIONS: Application[] = [
       p2Count: 2,
       mttr: 6,
       trend: 'down',
-      history: generateTimeSeries(4, 2),
+      // was getting worse, now improving
+      history: generateTimeSeries(4, 2, 'up', 'down'),
     },
     endOfLife: {
       totalCount: 7,
@@ -255,24 +310,25 @@ export const MOCK_APPLICATIONS: Application[] = [
       expiredCount: 0,
       expiringWithin90Days: 4,
       trend: 'stable',
-      history: generateTimeSeries(7, 1),
+      history: generateTimeSeries(7, 1, 'stable', 'stable'),
     },
     journeyScores: {
       overallScore: 68,
       trend: 'up',
-      history: generateTimeSeries(65, 5),
+      // was declining earlier, now recovering
+      history: generateTimeSeries(65, 5, 'down', 'up'),
       journeys: [
-        { journeyId: 'j1', journeyName: 'Stock Lookup', score: 75, trend: 'up', history: generateTimeSeries(70, 4) },
-        { journeyId: 'j2', journeyName: 'Receive Goods', score: 70, trend: 'stable', history: generateTimeSeries(70, 3) },
-        { journeyId: 'j3', journeyName: 'Dispatch', score: 65, trend: 'up', history: generateTimeSeries(62, 5) },
-        { journeyId: 'j4', journeyName: 'Reporting', score: 62, trend: 'stable', history: generateTimeSeries(62, 4) },
+        { journeyId: 'j1', journeyName: 'Stock Lookup',  score: 75, trend: 'up',     history: generateTimeSeries(70, 4, 'stable', 'up') },
+        { journeyId: 'j2', journeyName: 'Receive Goods', score: 70, trend: 'stable', history: generateTimeSeries(70, 3, 'down', 'stable') },
+        { journeyId: 'j3', journeyName: 'Dispatch',      score: 65, trend: 'up',     history: generateTimeSeries(62, 5, 'down', 'up') },
+        { journeyId: 'j4', journeyName: 'Reporting',     score: 62, trend: 'stable', history: generateTimeSeries(62, 4, 'stable', 'stable') },
       ],
     },
     defects: {
       available: true,
       totalCount: 19,
       trend: 'down',
-      history: generateTimeSeries(22, 5),
+      history: generateTimeSeries(22, 5, 'up', 'down'),
       byPriority: [
         { priority: 'P1', total: 0, outsideSLA: 0 },
         { priority: 'P2', total: 4, outsideSLA: 2 },
@@ -285,7 +341,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       overdueCount: 2,
       approachingDueCount: 1,
       trend: 'down',
-      history: generateTimeSeries(6, 2),
+      history: generateTimeSeries(6, 2, 'up', 'down'),
       byRiskLevel: [
         { riskLevel: 'high', count: 1, overdueCount: 1 },
         { riskLevel: 'medium', count: 3, overdueCount: 1 },
@@ -298,13 +354,14 @@ export const MOCK_APPLICATIONS: Application[] = [
       failureRate: 11,
       leadTime: 36,
       trend: 'up',
-      history: generateChangeHistory(),
+      // was getting worse (higher failures), now improving
+      history: generateChangeHistory('up', 'down'),
     },
     resiliency: { available: false },
     observability: { available: false },
   },
 
-  // ── 4. HR Platform — WARNING ────────────────────────────────────────────────
+  // ── 4. HR Platform — WARNING (slowly improving over time) ───────────────────
   {
     id: 'app-004',
     name: 'HR Platform',
@@ -324,7 +381,8 @@ export const MOCK_APPLICATIONS: Application[] = [
         { severity: 'low', total: 11, outsideSLA: 0, withinSLA: 11 },
       ],
       trend: 'down',
-      history: generateTimeSeries(45, 8),
+      // was higher all year, gradually coming down
+      history: generateTimeSeries(45, 8, 'up', 'down'),
     },
     incidents: {
       openCount: 2,
@@ -332,7 +390,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       p2Count: 1,
       mttr: 4,
       trend: 'down',
-      history: generateTimeSeries(3, 2),
+      history: generateTimeSeries(3, 2, 'stable', 'down'),
     },
     endOfLife: {
       totalCount: 5,
@@ -341,24 +399,25 @@ export const MOCK_APPLICATIONS: Application[] = [
       expiredCount: 0,
       expiringWithin90Days: 3,
       trend: 'stable',
-      history: generateTimeSeries(5, 1),
+      history: generateTimeSeries(5, 1, 'stable', 'stable'),
     },
     journeyScores: {
       overallScore: 72,
       trend: 'up',
-      history: generateTimeSeries(68, 5),
+      // steady improvement over the full year
+      history: generateTimeSeries(68, 5, 'stable', 'up'),
       journeys: [
-        { journeyId: 'j1', journeyName: 'Onboarding', score: 78, trend: 'up', history: generateTimeSeries(74, 4) },
-        { journeyId: 'j2', journeyName: 'Payroll', score: 74, trend: 'stable', history: generateTimeSeries(74, 3) },
-        { journeyId: 'j3', journeyName: 'Leave Mgmt', score: 70, trend: 'up', history: generateTimeSeries(66, 5) },
-        { journeyId: 'j4', journeyName: 'Performance', score: 66, trend: 'stable', history: generateTimeSeries(66, 4) },
+        { journeyId: 'j1', journeyName: 'Onboarding',   score: 78, trend: 'up',     history: generateTimeSeries(74, 4, 'stable', 'up') },
+        { journeyId: 'j2', journeyName: 'Payroll',       score: 74, trend: 'stable', history: generateTimeSeries(74, 3, 'stable', 'stable') },
+        { journeyId: 'j3', journeyName: 'Leave Mgmt',   score: 70, trend: 'up',     history: generateTimeSeries(66, 5, 'stable', 'up') },
+        { journeyId: 'j4', journeyName: 'Performance',  score: 66, trend: 'stable', history: generateTimeSeries(66, 4, 'down', 'stable') },
       ],
     },
     defects: {
       available: true,
       totalCount: 14,
       trend: 'down',
-      history: generateTimeSeries(17, 4),
+      history: generateTimeSeries(17, 4, 'up', 'down'),
       byPriority: [
         { priority: 'P1', total: 0, outsideSLA: 0 },
         { priority: 'P2', total: 2, outsideSLA: 1 },
@@ -371,7 +430,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       overdueCount: 1,
       approachingDueCount: 1,
       trend: 'stable',
-      history: generateTimeSeries(3, 1),
+      history: generateTimeSeries(3, 1, 'stable', 'stable'),
       byRiskLevel: [
         { riskLevel: 'high', count: 0, overdueCount: 0 },
         { riskLevel: 'medium', count: 2, overdueCount: 1 },
@@ -384,13 +443,14 @@ export const MOCK_APPLICATIONS: Application[] = [
       failureRate: 8,
       leadTime: 24,
       trend: 'up',
-      history: generateChangeHistory(),
+      // gradually improving change quality
+      history: generateChangeHistory('stable', 'down'),
     },
     resiliency: { available: false },
     observability: { available: false },
   },
 
-  // ── 5. Analytics Dashboard — HEALTHY ────────────────────────────────────────
+  // ── 5. Analytics Dashboard — HEALTHY (consistently good, improving) ──────────
   {
     id: 'app-005',
     name: 'Analytics Dashboard',
@@ -410,7 +470,8 @@ export const MOCK_APPLICATIONS: Application[] = [
         { severity: 'low', total: 7, outsideSLA: 0, withinSLA: 7 },
       ],
       trend: 'down',
-      history: generateTimeSeries(22, 4),
+      // was higher earlier in year, proactively reduced
+      history: generateTimeSeries(22, 4, 'up', 'down'),
     },
     incidents: {
       openCount: 1,
@@ -418,7 +479,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       p2Count: 0,
       mttr: 2,
       trend: 'down',
-      history: generateTimeSeries(2, 1),
+      history: generateTimeSeries(2, 1, 'stable', 'down'),
     },
     endOfLife: {
       totalCount: 2,
@@ -427,24 +488,25 @@ export const MOCK_APPLICATIONS: Application[] = [
       expiredCount: 0,
       expiringWithin90Days: 1,
       trend: 'stable',
-      history: generateTimeSeries(2, 0.5),
+      history: generateTimeSeries(2, 0.5, 'stable', 'stable'),
     },
     journeyScores: {
       overallScore: 87,
       trend: 'up',
-      history: generateTimeSeries(83, 4),
+      // was already good, now even better
+      history: generateTimeSeries(83, 4, 'stable', 'up'),
       journeys: [
-        { journeyId: 'j1', journeyName: 'Data Ingestion', score: 90, trend: 'stable', history: generateTimeSeries(89, 3) },
-        { journeyId: 'j2', journeyName: 'Report Gen', score: 88, trend: 'up', history: generateTimeSeries(85, 3) },
-        { journeyId: 'j3', journeyName: 'Export', score: 85, trend: 'up', history: generateTimeSeries(82, 3) },
-        { journeyId: 'j4', journeyName: 'Alerts', score: 85, trend: 'stable', history: generateTimeSeries(85, 2) },
+        { journeyId: 'j1', journeyName: 'Data Ingestion', score: 90, trend: 'stable', history: generateTimeSeries(89, 3, 'stable', 'stable') },
+        { journeyId: 'j2', journeyName: 'Report Gen',     score: 88, trend: 'up',     history: generateTimeSeries(85, 3, 'stable', 'up') },
+        { journeyId: 'j3', journeyName: 'Export',         score: 85, trend: 'up',     history: generateTimeSeries(82, 3, 'stable', 'up') },
+        { journeyId: 'j4', journeyName: 'Alerts',         score: 85, trend: 'stable', history: generateTimeSeries(85, 2, 'stable', 'stable') },
       ],
     },
     defects: {
       available: true,
       totalCount: 6,
       trend: 'down',
-      history: generateTimeSeries(8, 2),
+      history: generateTimeSeries(8, 2, 'up', 'down'),
       byPriority: [
         { priority: 'P1', total: 0, outsideSLA: 0 },
         { priority: 'P2', total: 1, outsideSLA: 0 },
@@ -457,7 +519,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       overdueCount: 0,
       approachingDueCount: 0,
       trend: 'down',
-      history: generateTimeSeries(2, 1),
+      history: generateTimeSeries(2, 1, 'stable', 'down'),
       byRiskLevel: [
         { riskLevel: 'high', count: 0, overdueCount: 0 },
         { riskLevel: 'medium', count: 1, overdueCount: 0 },
@@ -470,13 +532,14 @@ export const MOCK_APPLICATIONS: Application[] = [
       failureRate: 3,
       leadTime: 12,
       trend: 'up',
-      history: generateChangeHistory(),
+      // elite change quality, getting even better
+      history: generateChangeHistory('stable', 'down'),
     },
     resiliency: { available: false },
     observability: { available: false },
   },
 
-  // ── 6. Supply Chain API — HEALTHY ───────────────────────────────────────────
+  // ── 6. Supply Chain API — HEALTHY (stable and well-run) ─────────────────────
   {
     id: 'app-006',
     name: 'Supply Chain API',
@@ -496,7 +559,8 @@ export const MOCK_APPLICATIONS: Application[] = [
         { severity: 'low', total: 8, outsideSLA: 0, withinSLA: 8 },
       ],
       trend: 'down',
-      history: generateTimeSeries(28, 5),
+      // gradually reduced over the year
+      history: generateTimeSeries(28, 5, 'up', 'down'),
     },
     incidents: {
       openCount: 0,
@@ -504,7 +568,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       p2Count: 0,
       mttr: 1,
       trend: 'down',
-      history: generateTimeSeries(1, 1),
+      history: generateTimeSeries(1, 1, 'stable', 'down'),
     },
     endOfLife: {
       totalCount: 3,
@@ -513,24 +577,24 @@ export const MOCK_APPLICATIONS: Application[] = [
       expiredCount: 0,
       expiringWithin90Days: 0,
       trend: 'stable',
-      history: generateTimeSeries(3, 0.5),
+      history: generateTimeSeries(3, 0.5, 'stable', 'stable'),
     },
     journeyScores: {
       overallScore: 83,
       trend: 'stable',
-      history: generateTimeSeries(82, 3),
+      history: generateTimeSeries(82, 3, 'stable', 'stable'),
       journeys: [
-        { journeyId: 'j1', journeyName: 'Order Intake', score: 88, trend: 'stable', history: generateTimeSeries(88, 2) },
-        { journeyId: 'j2', journeyName: 'Supplier Sync', score: 82, trend: 'up', history: generateTimeSeries(79, 3) },
-        { journeyId: 'j3', journeyName: 'Logistics', score: 80, trend: 'stable', history: generateTimeSeries(80, 3) },
-        { journeyId: 'j4', journeyName: 'Reconcile', score: 82, trend: 'stable', history: generateTimeSeries(82, 2) },
+        { journeyId: 'j1', journeyName: 'Order Intake',   score: 88, trend: 'stable', history: generateTimeSeries(88, 2, 'stable', 'stable') },
+        { journeyId: 'j2', journeyName: 'Supplier Sync',  score: 82, trend: 'up',     history: generateTimeSeries(79, 3, 'stable', 'up') },
+        { journeyId: 'j3', journeyName: 'Logistics',      score: 80, trend: 'stable', history: generateTimeSeries(80, 3, 'stable', 'stable') },
+        { journeyId: 'j4', journeyName: 'Reconcile',      score: 82, trend: 'stable', history: generateTimeSeries(82, 2, 'stable', 'stable') },
       ],
     },
     defects: {
       available: true,
       totalCount: 8,
       trend: 'stable',
-      history: generateTimeSeries(8, 2),
+      history: generateTimeSeries(8, 2, 'stable', 'stable'),
       byPriority: [
         { priority: 'P1', total: 0, outsideSLA: 0 },
         { priority: 'P2', total: 0, outsideSLA: 0 },
@@ -543,7 +607,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       overdueCount: 0,
       approachingDueCount: 1,
       trend: 'stable',
-      history: generateTimeSeries(2, 1),
+      history: generateTimeSeries(2, 1, 'stable', 'stable'),
       byRiskLevel: [
         { riskLevel: 'high', count: 0, overdueCount: 0 },
         { riskLevel: 'medium', count: 1, overdueCount: 0 },
@@ -556,13 +620,13 @@ export const MOCK_APPLICATIONS: Application[] = [
       failureRate: 5,
       leadTime: 18,
       trend: 'up',
-      history: generateChangeHistory(),
+      history: generateChangeHistory('stable', 'down'),
     },
     resiliency: { available: false },
     observability: { available: false },
   },
 
-  // ── 7. Identity Service — HEALTHY ───────────────────────────────────────────
+  // ── 7. Identity Service — HEALTHY (best performer, sustained excellence) ─────
   {
     id: 'app-007',
     name: 'Identity Service',
@@ -582,7 +646,8 @@ export const MOCK_APPLICATIONS: Application[] = [
         { severity: 'low', total: 4, outsideSLA: 0, withinSLA: 4 },
       ],
       trend: 'down',
-      history: generateTimeSeries(14, 3),
+      // proactively reduced over the year, now at a low baseline
+      history: generateTimeSeries(14, 3, 'up', 'down'),
     },
     incidents: {
       openCount: 0,
@@ -590,7 +655,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       p2Count: 0,
       mttr: 0.5,
       trend: 'stable',
-      history: generateTimeSeries(0, 1),
+      history: generateTimeSeries(0, 1, 'stable', 'stable'),
     },
     endOfLife: {
       totalCount: 1,
@@ -599,24 +664,24 @@ export const MOCK_APPLICATIONS: Application[] = [
       expiredCount: 0,
       expiringWithin90Days: 0,
       trend: 'stable',
-      history: generateTimeSeries(1, 0),
+      history: generateTimeSeries(1, 0, 'stable', 'stable'),
     },
     journeyScores: {
       overallScore: 91,
       trend: 'stable',
-      history: generateTimeSeries(90, 2),
+      history: generateTimeSeries(90, 2, 'stable', 'stable'),
       journeys: [
-        { journeyId: 'j1', journeyName: 'SSO Login', score: 94, trend: 'stable', history: generateTimeSeries(93, 2) },
-        { journeyId: 'j2', journeyName: 'MFA', score: 92, trend: 'up', history: generateTimeSeries(90, 2) },
-        { journeyId: 'j3', journeyName: 'Token Refresh', score: 90, trend: 'stable', history: generateTimeSeries(90, 1) },
-        { journeyId: 'j4', journeyName: 'Provisioning', score: 88, trend: 'stable', history: generateTimeSeries(88, 2) },
+        { journeyId: 'j1', journeyName: 'SSO Login',     score: 94, trend: 'stable', history: generateTimeSeries(93, 2, 'stable', 'stable') },
+        { journeyId: 'j2', journeyName: 'MFA',            score: 92, trend: 'up',     history: generateTimeSeries(90, 2, 'stable', 'up') },
+        { journeyId: 'j3', journeyName: 'Token Refresh',  score: 90, trend: 'stable', history: generateTimeSeries(90, 1, 'stable', 'stable') },
+        { journeyId: 'j4', journeyName: 'Provisioning',   score: 88, trend: 'stable', history: generateTimeSeries(88, 2, 'stable', 'stable') },
       ],
     },
     defects: {
       available: true,
       totalCount: 3,
       trend: 'down',
-      history: generateTimeSeries(4, 1),
+      history: generateTimeSeries(4, 1, 'stable', 'down'),
       byPriority: [
         { priority: 'P1', total: 0, outsideSLA: 0 },
         { priority: 'P2', total: 0, outsideSLA: 0 },
@@ -629,7 +694,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       overdueCount: 0,
       approachingDueCount: 0,
       trend: 'stable',
-      history: generateTimeSeries(0, 0),
+      history: generateTimeSeries(0, 0, 'stable', 'stable'),
       byRiskLevel: [
         { riskLevel: 'high', count: 0, overdueCount: 0 },
         { riskLevel: 'medium', count: 0, overdueCount: 0 },
@@ -642,7 +707,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       failureRate: 2,
       leadTime: 8,
       trend: 'up',
-      history: generateChangeHistory(),
+      history: generateChangeHistory('stable', 'down'),
     },
     resiliency: { available: false },
     observability: { available: false },

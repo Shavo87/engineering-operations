@@ -34,6 +34,7 @@ import {
   getJourneyHealth,
   getExceptionHealth,
   getChangeHealth,
+  timeRangeToLabel,
 } from '../utils/statusHelpers'
 
 // ─── Sparkline (inline SVG, no charting library) ─────────────────────────────
@@ -491,6 +492,7 @@ export default function ApplicationOverview() {
   const { appId } = useParams<{ appId: string }>()
   const navigate = useNavigate()
   const persona = useDashboardStore((s) => s.persona)
+  const timeRange = useDashboardStore((s) => s.filters.timeRange)
   const { data: app, isLoading } = useApplication(appId ?? '')
   const { data: summaries } = useApplicationSummaries()
 
@@ -546,6 +548,10 @@ export default function ApplicationOverview() {
         </Box>
         <Typography variant="body2" color="text.secondary" mt={0.5}>
           Owner: {app.owner} · Updated: {new Date(app.lastUpdated).toLocaleString()}
+          {' · '}
+          <Box component="span" sx={{ color: 'primary.main', fontWeight: 600 }}>
+            {timeRangeToLabel(timeRange)}
+          </Box>
         </Typography>
 
         {/* Dimension health chips */}

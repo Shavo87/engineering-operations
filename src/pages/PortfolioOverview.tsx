@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Box,
   Chip,
@@ -37,6 +37,7 @@ import {
   aggregateEolExpired,
   averageJourneyScore,
   scoreToHealth,
+  timeRangeToLabel,
 } from '../utils/statusHelpers'
 
 // ─── Aggregate KPI strip ──────────────────────────────────────────────────────
@@ -295,26 +296,46 @@ const SORT_OPTIONS: { label: string; value: SortField }[] = [
 
 type HealthFilter = 'all' | 'critical' | 'warning' | 'healthy'
 
+// Maps persona → the owner name used in mock data
+const PERSONA_OWNER: Partial<Record<string, string>> = {
+  'application-owner': 'Leslie Parish',
+}
+
 export default function PortfolioOverview() {
   const { data: portfolio, isLoading: portfolioLoading } = usePortfolio('portfolio-001')
   const { data: summaries, isLoading: summariesLoading } = useApplicationSummaries()
   const { filters, setSearchQuery, setSortBy, toggleSortDirection } = useDashboardStore()
+  const timeRange = useDashboardStore((s) => s.filters.timeRange)
+  const persona = useDashboardStore((s) => s.persona)
   const [tab, setTab] = useState(0)
   const [healthFilter, setHealthFilter] = useState<HealthFilter>('all')
 
-  // Count apps per health status for chip badges
+  const isAppOwner = persona === 'application-owner'
+  const ownerName = PERSONA_OWNER[persona]
+
+  // Reset tab when switching to app-owner (no Worst Performers tab available)
+  useEffect(() => {
+    if (isAppOwner && tab === 2) setTab(0)
+  }, [isAppOwner, tab])
+
+  // Filter summaries to only the persona's own apps when in app-owner mode
+  const visibleSummaries = useMemo(() => {
+    if (!summaries) return []
+    if (!ownerName) return summaries
+    return summaries.filter((s) => s.owner === ownerName)
+  }, [summaries, ownerName])
+
+  // Count apps per health status for chip badges (within visible scope)
   const healthCounts = useMemo(() => {
-    if (!summaries) return { critical: 0, warning: 0, healthy: 0 }
     return {
-      critical: summaries.filter((s) => s.healthStatus === 'critical').length,
-      warning:  summaries.filter((s) => s.healthStatus === 'warning').length,
-      healthy:  summaries.filter((s) => s.healthStatus === 'healthy').length,
+      critical: visibleSummaries.filter((s) => s.healthStatus === 'critical').length,
+      warning:  visibleSummaries.filter((s) => s.healthStatus === 'warning').length,
+      healthy:  visibleSummaries.filter((s) => s.healthStatus === 'healthy').length,
     }
-  }, [summaries])
+  }, [visibleSummaries])
 
   const filtered = useMemo(() => {
-    if (!summaries) return []
-    let result = summaries.filter((s) =>
+    let result = visibleSummaries.filter((s) =>
       s.name.toLowerCase().includes(filters.searchQuery.toLowerCase()) ||
       s.owner.toLowerCase().includes(filters.searchQuery.toLowerCase()),
     )
@@ -330,7 +351,7 @@ export default function PortfolioOverview() {
       return cmp
     })
     return result
-  }, [summaries, filters, healthFilter])
+  }, [visibleSummaries, filters, healthFilter])
 
   if (portfolioLoading) {
     return (
@@ -346,9 +367,9 @@ export default function PortfolioOverview() {
       <Box mb={3}>
         <Box display="flex" alignItems="center" gap={1.5} flexWrap="wrap">
           <Typography variant="h5" sx={{ fontWeight: 700 }}>
-            {portfolio?.name ?? 'Portfolio Overview'}
+            {isAppOwner ? 'My Applications' : (portfolio?.name ?? 'Portfolio Overview')}
           </Typography>
-          {portfolio && (
+          {!isAppOwner && portfolio && (
             <Chip
               label={portfolio.aggregateHealthStatus}
               color={healthToChipColor(portfolio.aggregateHealthStatus)}
@@ -357,15 +378,23 @@ export default function PortfolioOverview() {
           )}
         </Box>
         <Typography variant="body2" color="text.secondary" mt={0.5}>
-          {portfolio?.owner} · {portfolio?.applications.length} applications ·{' '}
-          <strong>Score: {portfolio?.aggregateScore}/100</strong>
+          {isAppOwner ? ownerName : portfolio?.owner}
+          {' · '}
+          {visibleSummaries.length} application{visibleSummaries.length !== 1 ? 's' : ''}
+          {!isAppOwner && (
+            <> · <strong>Score: {portfolio?.aggregateScore}/100</strong></>
+          )}
+          {' · '}
+          <Box component="span" sx={{ color: 'primary.main', fontWeight: 600 }}>
+            {timeRangeToLabel(timeRange)}
+          </Box>
         </Typography>
       </Box>
 
-      {/* Aggregate KPI strip */}
-      {summaries ? (
-        <AggregateKpiStrip summaries={summaries} />
-      ) : (
+      {/* KPI strip — scoped to visible apps */}
+      {visibleSummaries.length > 0 ? (
+        <AggregateKpiStrip summaries={visibleSummaries} />
+      ) : summariesLoading ? (
         <Grid container spacing={2} mb={3}>
           {[0, 1, 2, 3].map((i) => (
             <Grid key={i} size={{ xs: 6, md: 3 }}>
@@ -373,13 +402,13 @@ export default function PortfolioOverview() {
             </Grid>
           ))}
         </Grid>
-      )}
+      ) : null}
 
       {/* Tabs */}
       <Tabs value={tab} onChange={(_e, v) => setTab(v)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
         <Tab label="Applications" />
         <Tab label="Risk Heatmap" />
-        <Tab label="Worst Performers" />
+        {!isAppOwner && <Tab label="Worst Performers" />}
       </Tabs>
 
       {/* Tab: Applications */}
@@ -434,7 +463,7 @@ export default function PortfolioOverview() {
               </Typography>
             </Box>
             <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto' }}>
-              Showing {filtered.length} of {summaries?.length ?? 0}
+              Showing {filtered.length} of {visibleSummaries.length}
             </Typography>
           </Box>
 
@@ -450,7 +479,7 @@ export default function PortfolioOverview() {
             ).map(({ key, label, count, color }) => (
               <Chip
                 key={key}
-                label={`${label}  ${count}`}
+                label={key === 'all' ? `All  ${visibleSummaries.length}` : `${label}  ${count}`}
                 size="small"
                 color={healthFilter === key ? color : 'default'}
                 variant={healthFilter === key ? 'filled' : 'outlined'}
@@ -488,24 +517,24 @@ export default function PortfolioOverview() {
       {tab === 1 && (
         <Paper elevation={0} sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
           <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 2 }}>
-            Risk Heatmap — All Applications
+            Risk Heatmap — {isAppOwner ? 'My Applications' : 'All Applications'}
           </Typography>
           {summariesLoading ? (
             <CircularProgress />
-          ) : summaries ? (
-            <RiskHeatmap summaries={summaries} />
+          ) : visibleSummaries.length > 0 ? (
+            <RiskHeatmap summaries={visibleSummaries} />
           ) : null}
         </Paper>
       )}
 
-      {/* Tab: Worst Performers */}
-      {tab === 2 && (
+      {/* Tab: Worst Performers (portfolio-owner only) */}
+      {tab === 2 && !isAppOwner && (
         <>
           <Divider sx={{ mb: 2 }} />
           {summariesLoading ? (
             <CircularProgress />
-          ) : summaries ? (
-            <WorstPerformers summaries={summaries} />
+          ) : visibleSummaries.length > 0 ? (
+            <WorstPerformers summaries={visibleSummaries} />
           ) : null}
         </>
       )}
