@@ -1,5 +1,6 @@
-import { Box, Chip, Typography } from '@mui/material'
+import { Box, Chip, Link, Typography } from '@mui/material'
 import BugReportIcon from '@mui/icons-material/BugReport'
+import OpenInNewIcon from '@mui/icons-material/OpenInNew'
 import type { IncidentMetric } from '../../types'
 import { KpiCard } from './KpiCard'
 import { formatHours } from '../../utils/statusHelpers'
@@ -59,6 +60,21 @@ export function IncidentCard({ metric, loading, onClick }: IncidentCardProps) {
           {formatHours(metric.mttr)}
         </Typography>
       </Box>
+
+      {metric.jiraUrl && (
+        <Box display="flex" justifyContent="flex-end" mt={0.5}>
+          <Link
+            href={metric.jiraUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            underline="hover"
+            sx={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 0.25, color: 'primary.main' }}
+          >
+            View in Jira
+            <OpenInNewIcon sx={{ fontSize: 11 }} />
+          </Link>
+        </Box>
+      )}
     </KpiCard>
   )
 }

@@ -1,4 +1,4 @@
-import type { HealthStatus, Severity, TimeRange, VulnerabilityMetric, ApplicationSummary } from '../types'
+import type { Application, HealthStatus, Severity, TimeRange, TimeSeriesPoint, Trend, VulnerabilityMetric, ApplicationSummary } from '../types'
 
 // ─── Color Constants ──────────────────────────────────────────────────────────
 
@@ -146,6 +146,17 @@ export function averageJourneyScore(summaries: ApplicationSummary[]): number {
   )
 }
 
+// ─── Trend aggregation ────────────────────────────────────────────────────────
+
+/** Majority-wins aggregation of trend directions across multiple apps. */
+export function aggregateTrend(trends: Trend[]): Trend {
+  const ups   = trends.filter(t => t === 'up').length
+  const downs = trends.filter(t => t === 'down').length
+  if (ups > downs) return 'up'
+  if (downs > ups) return 'down'
+  return 'stable'
+}
+
 // ─── Time range helpers ───────────────────────────────────────────────────────
 
 export function timeRangeToDays(range: TimeRange): number {
@@ -166,4 +177,21 @@ export function timeRangeToLabel(range: TimeRange): string {
     case '6m':  return 'Last 6 months'
     case '1y':  return 'Last year'
   }
+}
+
+// ─── Portfolio score history ───────────────────────────────────────────────────
+
+/** Averages journeyScores.history across all apps per date, sliced to the given time range. */
+export function computePortfolioScoreHistory(
+  apps: Application[],
+  timeRange: TimeRange,
+): TimeSeriesPoint[] {
+  if (apps.length === 0) return []
+  const days = timeRangeToDays(timeRange)
+  const histories = apps.map(a => a.journeyScores.history.slice(-days))
+  const len = histories[0].length
+  return Array.from({ length: len }, (_, i) => ({
+    date: histories[0][i].date,
+    value: Math.round(histories.reduce((sum, h) => sum + h[i].value, 0) / apps.length),
+  }))
 }

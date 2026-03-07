@@ -7,12 +7,25 @@ import {
   Typography,
 } from '@mui/material'
 import { useNavigate } from 'react-router-dom'
-import type { ApplicationSummary } from '../../types'
+import type { ApplicationSummary, Trend } from '../../types'
 import {
+  aggregateTrend,
   HEALTH_COLORS,
   healthToChipColor,
   scoreToHealth,
 } from '../../utils/statusHelpers'
+
+function derivedScoreTrend(s: ApplicationSummary): Trend {
+  const invert = (t: Trend): Trend => t === 'up' ? 'down' : t === 'down' ? 'up' : 'stable'
+  return aggregateTrend([
+    invert(s.vulnTrend),
+    invert(s.incidentTrend),
+    invert(s.eolTrend),
+    s.journeyTrend,
+    invert(s.exceptionTrend),
+    invert(s.changeTrend),
+  ])
+}
 
 interface MiniMetricProps {
   label: string
@@ -67,6 +80,7 @@ export function AppCard({ summary }: AppCardProps) {
   const navigate = useNavigate()
   const borderColor = HEALTH_COLORS[summary.healthStatus]
   const health = scoreToHealth(summary.overallScore)
+  const scoreTrend = derivedScoreTrend(summary)
 
   return (
     <Card
@@ -118,12 +132,26 @@ export function AppCard({ summary }: AppCardProps) {
               <Typography variant="caption" color="text.secondary">
                 Overall Score
               </Typography>
-              <Typography
-                variant="caption"
-                sx={{ fontWeight: 700, color: HEALTH_COLORS[health] }}
-              >
-                {summary.overallScore}
-              </Typography>
+              <Box display="flex" alignItems="center" gap={0.5}>
+                <Typography
+                  variant="caption"
+                  sx={{ fontWeight: 700, color: HEALTH_COLORS[health] }}
+                >
+                  {summary.overallScore}
+                </Typography>
+                {scoreTrend !== 'stable' && (
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      fontWeight: 700,
+                      color: scoreTrend === 'up' ? '#2E7D32' : '#C62828',
+                      lineHeight: 1,
+                    }}
+                  >
+                    {scoreTrend === 'up' ? '↑' : '↓'}
+                  </Typography>
+                )}
+              </Box>
             </Box>
             <ScoreBar score={summary.overallScore} />
           </Box>

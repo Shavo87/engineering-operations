@@ -111,6 +111,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       trend: 'up',
       // historically stable, then sharp spike in last 30 days
       history: generateTimeSeries(100, 20, 'stable', 'up'),
+      jiraUrl: 'https://jira.example.com/issues/?jql=project%3DCP+AND+label%3Dvulnerability',
     },
     incidents: {
       openCount: 6,
@@ -120,6 +121,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       trend: 'up',
       // was slowly improving, now escalating again
       history: generateTimeSeries(5, 3, 'down', 'up'),
+      jiraUrl: 'https://jira.example.com/issues/?jql=project%3DCP+AND+issuetype%3DIncident',
     },
     endOfLife: {
       totalCount: 14,
@@ -130,6 +132,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       trend: 'up',
       // EOL items accumulating recently
       history: generateTimeSeries(12, 3, 'stable', 'up'),
+      jiraUrl: 'https://jira.example.com/issues/?jql=project%3DCP+AND+label%3Deol',
     },
     journeyScores: {
       overallScore: 41,
@@ -168,6 +171,7 @@ export const MOCK_APPLICATIONS: Application[] = [
         { riskLevel: 'medium', count: 5, overdueCount: 3 },
         { riskLevel: 'low', count: 2, overdueCount: 0 },
       ],
+      archerUrl: 'https://archer.example.com/risks?app=customer-portal',
     },
     changes: {
       deployCount: 12,
@@ -177,6 +181,18 @@ export const MOCK_APPLICATIONS: Application[] = [
       trend: 'down',
       // change quality getting worse recently (up = worse for failure rate)
       history: generateChangeHistory('stable', 'up'),
+      events: [
+        { id: 'cp-1',  timestamp: '2026-02-25T09:14:00Z', type: 'deployment',    title: 'Deploy v3.2.1 — checkout-service',    status: 'failed',  author: 'Leslie Parish',  jiraRef: 'CP-4412' },
+        { id: 'cp-2',  timestamp: '2026-02-25T08:52:00Z', type: 'rollback',      title: 'Rollback checkout-service to v3.2.0', status: 'success', author: 'Leslie Parish',  jiraRef: 'CP-4412' },
+        { id: 'cp-3',  timestamp: '2026-02-23T14:30:00Z', type: 'hotfix',        title: 'Hotfix: null ref on guest checkout',   status: 'success', author: 'David Garcia',   jiraRef: 'CP-4398' },
+        { id: 'cp-4',  timestamp: '2026-02-21T11:00:00Z', type: 'deployment',    title: 'Deploy v3.2.0 — cart-api',            status: 'failed',  author: 'Kate Simmons',   jiraRef: 'CP-4380' },
+        { id: 'cp-5',  timestamp: '2026-02-21T11:45:00Z', type: 'rollback',      title: 'Rollback cart-api to v3.1.9',         status: 'success', author: 'Kate Simmons',   jiraRef: 'CP-4380' },
+        { id: 'cp-6',  timestamp: '2026-02-19T16:20:00Z', type: 'deployment',    title: 'Deploy v2.8.4 — auth-service',        status: 'success', author: 'David Garcia',   jiraRef: 'CP-4361' },
+        { id: 'cp-7',  timestamp: '2026-02-17T10:05:00Z', type: 'config-change', title: 'Increase session timeout to 30m',     status: 'success', author: 'Leslie Parish',  jiraRef: 'CP-4345' },
+        { id: 'cp-8',  timestamp: '2026-02-13T13:40:00Z', type: 'deployment',    title: 'Deploy v3.1.9 — cart-api',            status: 'failed',  author: 'Kate Simmons',   jiraRef: 'CP-4310' },
+        { id: 'cp-9',  timestamp: '2026-02-10T09:00:00Z', type: 'deployment',    title: 'Deploy v2.8.3 — auth-service',        status: 'success', author: 'David Garcia',   jiraRef: 'CP-4290' },
+        { id: 'cp-10', timestamp: '2026-02-06T15:30:00Z', type: 'hotfix',        title: 'Hotfix: price rounding on checkout',  status: 'success', author: 'Leslie Parish',  jiraRef: 'CP-4271' },
+      ],
     },
     resiliency: { available: false },
     observability: { available: false },
@@ -204,6 +220,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       trend: 'stable',
       // was stable all year, recent uptick
       history: generateTimeSeries(85, 12, 'stable', 'up'),
+      jiraUrl: 'https://jira.example.com/issues/?jql=project%3DPGW+AND+label%3Dvulnerability',
     },
     incidents: {
       openCount: 4,
@@ -213,6 +230,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       trend: 'stable',
       // recent escalation after stable year
       history: generateTimeSeries(4, 2, 'stable', 'up'),
+      jiraUrl: 'https://jira.example.com/issues/?jql=project%3DPGW+AND+issuetype%3DIncident',
     },
     endOfLife: {
       totalCount: 9,
@@ -222,6 +240,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       expiringWithin90Days: 2,
       trend: 'stable',
       history: generateTimeSeries(9, 2, 'stable', 'stable'),
+      jiraUrl: 'https://jira.example.com/issues/?jql=project%3DPGW+AND+label%3Deol',
     },
     journeyScores: {
       overallScore: 55,
@@ -258,6 +277,7 @@ export const MOCK_APPLICATIONS: Application[] = [
         { riskLevel: 'medium', count: 4, overdueCount: 1 },
         { riskLevel: 'low', count: 1, overdueCount: 0 },
       ],
+      archerUrl: 'https://archer.example.com/risks?app=payment-gateway',
     },
     changes: {
       deployCount: 8,
@@ -266,6 +286,18 @@ export const MOCK_APPLICATIONS: Application[] = [
       leadTime: 72,
       trend: 'stable',
       history: generateChangeHistory('stable', 'up'),
+      events: [
+        { id: 'pgw-1',  timestamp: '2026-02-24T16:45:00Z', type: 'deployment',    title: 'Deploy v4.1.2 — payment-processor',   status: 'failed',  author: 'Marcus Chen',  jiraRef: 'PGW-2201' },
+        { id: 'pgw-2',  timestamp: '2026-02-24T17:30:00Z', type: 'rollback',      title: 'Rollback payment-processor to v4.1.1', status: 'success', author: 'Marcus Chen',  jiraRef: 'PGW-2201' },
+        { id: 'pgw-3',  timestamp: '2026-02-22T11:10:00Z', type: 'hotfix',        title: 'Hotfix: duplicate charge on retry',    status: 'success', author: 'Riya Patel',   jiraRef: 'PGW-2188' },
+        { id: 'pgw-4',  timestamp: '2026-02-20T09:55:00Z', type: 'deployment',    title: 'Deploy v2.9.0 — fraud-detector',      status: 'success', author: 'John Wu',      jiraRef: 'PGW-2170' },
+        { id: 'pgw-5',  timestamp: '2026-02-17T14:20:00Z', type: 'deployment',    title: 'Deploy v4.1.1 — payment-processor',   status: 'failed',  author: 'Riya Patel',   jiraRef: 'PGW-2155' },
+        { id: 'pgw-6',  timestamp: '2026-02-15T10:30:00Z', type: 'config-change', title: 'Increase gateway timeout to 45s',     status: 'success', author: 'Marcus Chen',  jiraRef: 'PGW-2140' },
+        { id: 'pgw-7',  timestamp: '2026-02-12T13:00:00Z', type: 'deployment',    title: 'Deploy v1.5.3 — gateway-api',         status: 'success', author: 'John Wu',      jiraRef: 'PGW-2118' },
+        { id: 'pgw-8',  timestamp: '2026-02-08T09:15:00Z', type: 'hotfix',        title: 'Hotfix: 3DS redirect loop fix',       status: 'success', author: 'Riya Patel',   jiraRef: 'PGW-2095' },
+        { id: 'pgw-9',  timestamp: '2026-02-04T16:00:00Z', type: 'deployment',    title: 'Deploy v2.8.9 — fraud-detector',      status: 'failed',  author: 'John Wu',      jiraRef: 'PGW-2070' },
+        { id: 'pgw-10', timestamp: '2026-01-31T11:45:00Z', type: 'deployment',    title: 'Deploy v4.1.0 — payment-processor',   status: 'success', author: 'Marcus Chen',  jiraRef: 'PGW-2050' },
+      ],
     },
     resiliency: { available: false },
     observability: { available: false },
@@ -293,6 +325,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       trend: 'down',
       // was climbing all year, now actively being remediated (recent drop)
       history: generateTimeSeries(60, 10, 'up', 'down'),
+      jiraUrl: 'https://jira.example.com/issues/?jql=project%3DINV+AND+label%3Dvulnerability',
     },
     incidents: {
       openCount: 3,
@@ -302,6 +335,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       trend: 'down',
       // was getting worse, now improving
       history: generateTimeSeries(4, 2, 'up', 'down'),
+      jiraUrl: 'https://jira.example.com/issues/?jql=project%3DINV+AND+issuetype%3DIncident',
     },
     endOfLife: {
       totalCount: 7,
@@ -311,6 +345,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       expiringWithin90Days: 4,
       trend: 'stable',
       history: generateTimeSeries(7, 1, 'stable', 'stable'),
+      jiraUrl: 'https://jira.example.com/issues/?jql=project%3DINV+AND+label%3Deol',
     },
     journeyScores: {
       overallScore: 68,
@@ -347,6 +382,7 @@ export const MOCK_APPLICATIONS: Application[] = [
         { riskLevel: 'medium', count: 3, overdueCount: 1 },
         { riskLevel: 'low', count: 1, overdueCount: 0 },
       ],
+      archerUrl: 'https://archer.example.com/risks?app=inventory-manager',
     },
     changes: {
       deployCount: 18,
@@ -356,6 +392,17 @@ export const MOCK_APPLICATIONS: Application[] = [
       trend: 'up',
       // was getting worse (higher failures), now improving
       history: generateChangeHistory('up', 'down'),
+      events: [
+        { id: 'inv-1', timestamp: '2026-02-25T10:00:00Z', type: 'deployment',    title: 'Deploy v5.3.1 — inventory-api',       status: 'success', author: 'Priya Sharma',  jiraRef: 'INV-1102' },
+        { id: 'inv-2', timestamp: '2026-02-23T13:20:00Z', type: 'deployment',    title: 'Deploy v2.1.4 — warehouse-sync',      status: 'success', author: 'Miguel Torres', jiraRef: 'INV-1089' },
+        { id: 'inv-3', timestamp: '2026-02-21T09:45:00Z', type: 'hotfix',        title: 'Hotfix: stock count desync fix',      status: 'success', author: 'Anna Lee',      jiraRef: 'INV-1075' },
+        { id: 'inv-4', timestamp: '2026-02-18T15:30:00Z', type: 'deployment',    title: 'Deploy v5.3.0 — inventory-api',       status: 'failed',  author: 'Priya Sharma',  jiraRef: 'INV-1060' },
+        { id: 'inv-5', timestamp: '2026-02-16T11:00:00Z', type: 'deployment',    title: 'Deploy v1.8.2 — reporting-service',   status: 'success', author: 'Miguel Torres', jiraRef: 'INV-1045' },
+        { id: 'inv-6', timestamp: '2026-02-14T14:15:00Z', type: 'config-change', title: 'Update cache TTL to 5 minutes',       status: 'success', author: 'Anna Lee',      jiraRef: 'INV-1033' },
+        { id: 'inv-7', timestamp: '2026-02-11T10:30:00Z', type: 'deployment',    title: 'Deploy v2.1.3 — warehouse-sync',      status: 'success', author: 'Priya Sharma',  jiraRef: 'INV-1018' },
+        { id: 'inv-8', timestamp: '2026-02-07T09:00:00Z', type: 'deployment',    title: 'Deploy v1.8.1 — reporting-service',   status: 'failed',  author: 'Anna Lee',      jiraRef: 'INV-995'  },
+        { id: 'inv-9', timestamp: '2026-02-03T13:45:00Z', type: 'deployment',    title: 'Deploy v5.2.9 — inventory-api',       status: 'success', author: 'Miguel Torres', jiraRef: 'INV-978'  },
+      ],
     },
     resiliency: { available: false },
     observability: { available: false },
@@ -383,6 +430,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       trend: 'down',
       // was higher all year, gradually coming down
       history: generateTimeSeries(45, 8, 'up', 'down'),
+      jiraUrl: 'https://jira.example.com/issues/?jql=project%3DHR+AND+label%3Dvulnerability',
     },
     incidents: {
       openCount: 2,
@@ -391,6 +439,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       mttr: 4,
       trend: 'down',
       history: generateTimeSeries(3, 2, 'stable', 'down'),
+      jiraUrl: 'https://jira.example.com/issues/?jql=project%3DHR+AND+issuetype%3DIncident',
     },
     endOfLife: {
       totalCount: 5,
@@ -400,6 +449,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       expiringWithin90Days: 3,
       trend: 'stable',
       history: generateTimeSeries(5, 1, 'stable', 'stable'),
+      jiraUrl: 'https://jira.example.com/issues/?jql=project%3DHR+AND+label%3Deol',
     },
     journeyScores: {
       overallScore: 72,
@@ -436,6 +486,7 @@ export const MOCK_APPLICATIONS: Application[] = [
         { riskLevel: 'medium', count: 2, overdueCount: 1 },
         { riskLevel: 'low', count: 1, overdueCount: 0 },
       ],
+      archerUrl: 'https://archer.example.com/risks?app=hr-platform',
     },
     changes: {
       deployCount: 22,
@@ -445,6 +496,17 @@ export const MOCK_APPLICATIONS: Application[] = [
       trend: 'up',
       // gradually improving change quality
       history: generateChangeHistory('stable', 'down'),
+      events: [
+        { id: 'hr-1', timestamp: '2026-02-25T08:30:00Z', type: 'deployment',    title: 'Deploy v6.1.0 — hr-api',              status: 'success', author: 'James Okafor', jiraRef: 'HR-3301' },
+        { id: 'hr-2', timestamp: '2026-02-23T11:45:00Z', type: 'deployment',    title: 'Deploy v3.4.2 — payroll-service',     status: 'success', author: 'Sara Kim',     jiraRef: 'HR-3285' },
+        { id: 'hr-3', timestamp: '2026-02-21T14:00:00Z', type: 'config-change', title: 'Enable SAML SSO for EU region',       status: 'success', author: 'Tom Bradley',  jiraRef: 'HR-3270' },
+        { id: 'hr-4', timestamp: '2026-02-18T10:15:00Z', type: 'deployment',    title: 'Deploy v1.9.5 — employee-portal',     status: 'failed',  author: 'Sara Kim',     jiraRef: 'HR-3251' },
+        { id: 'hr-5', timestamp: '2026-02-15T15:30:00Z', type: 'hotfix',        title: 'Hotfix: payslip PDF blank page fix',  status: 'success', author: 'James Okafor', jiraRef: 'HR-3235' },
+        { id: 'hr-6', timestamp: '2026-02-13T09:00:00Z', type: 'deployment',    title: 'Deploy v3.4.1 — payroll-service',     status: 'success', author: 'Tom Bradley',  jiraRef: 'HR-3218' },
+        { id: 'hr-7', timestamp: '2026-02-10T13:20:00Z', type: 'deployment',    title: 'Deploy v6.0.9 — hr-api',              status: 'success', author: 'James Okafor', jiraRef: 'HR-3200' },
+        { id: 'hr-8', timestamp: '2026-02-06T10:45:00Z', type: 'deployment',    title: 'Deploy v1.9.4 — employee-portal',     status: 'failed',  author: 'Sara Kim',     jiraRef: 'HR-3179' },
+        { id: 'hr-9', timestamp: '2026-02-02T14:30:00Z', type: 'deployment',    title: 'Deploy v3.4.0 — payroll-service',     status: 'success', author: 'Tom Bradley',  jiraRef: 'HR-3158' },
+      ],
     },
     resiliency: { available: false },
     observability: { available: false },
@@ -472,6 +534,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       trend: 'down',
       // was higher earlier in year, proactively reduced
       history: generateTimeSeries(22, 4, 'up', 'down'),
+      jiraUrl: 'https://jira.example.com/issues/?jql=project%3DAD+AND+label%3Dvulnerability',
     },
     incidents: {
       openCount: 1,
@@ -480,6 +543,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       mttr: 2,
       trend: 'down',
       history: generateTimeSeries(2, 1, 'stable', 'down'),
+      jiraUrl: 'https://jira.example.com/issues/?jql=project%3DAD+AND+issuetype%3DIncident',
     },
     endOfLife: {
       totalCount: 2,
@@ -489,6 +553,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       expiringWithin90Days: 1,
       trend: 'stable',
       history: generateTimeSeries(2, 0.5, 'stable', 'stable'),
+      jiraUrl: 'https://jira.example.com/issues/?jql=project%3DAD+AND+label%3Deol',
     },
     journeyScores: {
       overallScore: 87,
@@ -525,6 +590,7 @@ export const MOCK_APPLICATIONS: Application[] = [
         { riskLevel: 'medium', count: 1, overdueCount: 0 },
         { riskLevel: 'low', count: 0, overdueCount: 0 },
       ],
+      archerUrl: 'https://archer.example.com/risks?app=analytics-dashboard',
     },
     changes: {
       deployCount: 35,
@@ -534,6 +600,18 @@ export const MOCK_APPLICATIONS: Application[] = [
       trend: 'up',
       // elite change quality, getting even better
       history: generateChangeHistory('stable', 'down'),
+      events: [
+        { id: 'ad-1',  timestamp: '2026-02-25T11:00:00Z', type: 'deployment',    title: 'Deploy v8.2.0 — analytics-engine',    status: 'success', author: 'Sarah Kim',   jiraRef: 'AD-5501' },
+        { id: 'ad-2',  timestamp: '2026-02-24T14:30:00Z', type: 'deployment',    title: 'Deploy v4.7.1 — dashboard-ui',        status: 'success', author: 'Alex Ramos',  jiraRef: 'AD-5488' },
+        { id: 'ad-3',  timestamp: '2026-02-22T09:15:00Z', type: 'deployment',    title: 'Deploy v2.3.5 — data-pipeline',       status: 'success', author: 'Zara Ahmed',  jiraRef: 'AD-5474' },
+        { id: 'ad-4',  timestamp: '2026-02-20T13:45:00Z', type: 'config-change', title: 'Increase query cache to 256MB',       status: 'success', author: 'Sarah Kim',   jiraRef: 'AD-5461' },
+        { id: 'ad-5',  timestamp: '2026-02-18T10:00:00Z', type: 'deployment',    title: 'Deploy v8.1.9 — analytics-engine',    status: 'success', author: 'Alex Ramos',  jiraRef: 'AD-5447' },
+        { id: 'ad-6',  timestamp: '2026-02-16T15:20:00Z', type: 'deployment',    title: 'Deploy v4.7.0 — dashboard-ui',        status: 'failed',  author: 'Zara Ahmed',  jiraRef: 'AD-5430' },
+        { id: 'ad-7',  timestamp: '2026-02-14T11:30:00Z', type: 'hotfix',        title: 'Hotfix: chart tooltip position fix',  status: 'success', author: 'Sarah Kim',   jiraRef: 'AD-5420' },
+        { id: 'ad-8',  timestamp: '2026-02-11T09:45:00Z', type: 'deployment',    title: 'Deploy v2.3.4 — data-pipeline',       status: 'success', author: 'Alex Ramos',  jiraRef: 'AD-5405' },
+        { id: 'ad-9',  timestamp: '2026-02-08T14:00:00Z', type: 'deployment',    title: 'Deploy v8.1.8 — analytics-engine',    status: 'success', author: 'Zara Ahmed',  jiraRef: 'AD-5388' },
+        { id: 'ad-10', timestamp: '2026-02-05T10:15:00Z', type: 'deployment',    title: 'Deploy v4.6.9 — dashboard-ui',        status: 'success', author: 'Sarah Kim',   jiraRef: 'AD-5370' },
+      ],
     },
     resiliency: { available: false },
     observability: { available: false },
@@ -561,6 +639,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       trend: 'down',
       // gradually reduced over the year
       history: generateTimeSeries(28, 5, 'up', 'down'),
+      jiraUrl: 'https://jira.example.com/issues/?jql=project%3DSCA+AND+label%3Dvulnerability',
     },
     incidents: {
       openCount: 0,
@@ -569,6 +648,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       mttr: 1,
       trend: 'down',
       history: generateTimeSeries(1, 1, 'stable', 'down'),
+      jiraUrl: 'https://jira.example.com/issues/?jql=project%3DSCA+AND+issuetype%3DIncident',
     },
     endOfLife: {
       totalCount: 3,
@@ -578,6 +658,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       expiringWithin90Days: 0,
       trend: 'stable',
       history: generateTimeSeries(3, 0.5, 'stable', 'stable'),
+      jiraUrl: 'https://jira.example.com/issues/?jql=project%3DSCA+AND+label%3Deol',
     },
     journeyScores: {
       overallScore: 83,
@@ -613,6 +694,7 @@ export const MOCK_APPLICATIONS: Application[] = [
         { riskLevel: 'medium', count: 1, overdueCount: 0 },
         { riskLevel: 'low', count: 1, overdueCount: 0 },
       ],
+      archerUrl: 'https://archer.example.com/risks?app=supply-chain-api',
     },
     changes: {
       deployCount: 28,
@@ -621,6 +703,17 @@ export const MOCK_APPLICATIONS: Application[] = [
       leadTime: 18,
       trend: 'up',
       history: generateChangeHistory('stable', 'down'),
+      events: [
+        { id: 'sca-1', timestamp: '2026-02-25T09:30:00Z', type: 'deployment',    title: 'Deploy v3.8.2 — supply-chain-api',    status: 'success', author: 'David Torres', jiraRef: 'SCA-4401' },
+        { id: 'sca-2', timestamp: '2026-02-23T12:00:00Z', type: 'deployment',    title: 'Deploy v2.2.1 — logistics-service',   status: 'success', author: 'Mei Chen',     jiraRef: 'SCA-4385' },
+        { id: 'sca-3', timestamp: '2026-02-21T10:45:00Z', type: 'config-change', title: 'Update carrier rate limits',          status: 'success', author: 'Ryan Park',    jiraRef: 'SCA-4372' },
+        { id: 'sca-4', timestamp: '2026-02-19T14:15:00Z', type: 'deployment',    title: 'Deploy v1.6.4 — order-tracker',       status: 'success', author: 'David Torres', jiraRef: 'SCA-4358' },
+        { id: 'sca-5', timestamp: '2026-02-17T09:00:00Z', type: 'deployment',    title: 'Deploy v3.8.1 — supply-chain-api',    status: 'failed',  author: 'Mei Chen',     jiraRef: 'SCA-4341' },
+        { id: 'sca-6', timestamp: '2026-02-14T13:30:00Z', type: 'hotfix',        title: 'Hotfix: order status lag fix',        status: 'success', author: 'Ryan Park',    jiraRef: 'SCA-4329' },
+        { id: 'sca-7', timestamp: '2026-02-11T11:15:00Z', type: 'deployment',    title: 'Deploy v2.2.0 — logistics-service',   status: 'success', author: 'David Torres', jiraRef: 'SCA-4312' },
+        { id: 'sca-8', timestamp: '2026-02-07T15:00:00Z', type: 'deployment',    title: 'Deploy v1.6.3 — order-tracker',       status: 'success', author: 'Mei Chen',     jiraRef: 'SCA-4295' },
+        { id: 'sca-9', timestamp: '2026-02-03T10:30:00Z', type: 'deployment',    title: 'Deploy v3.8.0 — supply-chain-api',    status: 'success', author: 'Ryan Park',    jiraRef: 'SCA-4278' },
+      ],
     },
     resiliency: { available: false },
     observability: { available: false },
@@ -648,6 +741,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       trend: 'down',
       // proactively reduced over the year, now at a low baseline
       history: generateTimeSeries(14, 3, 'up', 'down'),
+      jiraUrl: 'https://jira.example.com/issues/?jql=project%3DIDS+AND+label%3Dvulnerability',
     },
     incidents: {
       openCount: 0,
@@ -656,6 +750,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       mttr: 0.5,
       trend: 'stable',
       history: generateTimeSeries(0, 1, 'stable', 'stable'),
+      jiraUrl: 'https://jira.example.com/issues/?jql=project%3DIDS+AND+issuetype%3DIncident',
     },
     endOfLife: {
       totalCount: 1,
@@ -665,6 +760,7 @@ export const MOCK_APPLICATIONS: Application[] = [
       expiringWithin90Days: 0,
       trend: 'stable',
       history: generateTimeSeries(1, 0, 'stable', 'stable'),
+      jiraUrl: 'https://jira.example.com/issues/?jql=project%3DIDS+AND+label%3Deol',
     },
     journeyScores: {
       overallScore: 91,
@@ -700,6 +796,7 @@ export const MOCK_APPLICATIONS: Application[] = [
         { riskLevel: 'medium', count: 0, overdueCount: 0 },
         { riskLevel: 'low', count: 0, overdueCount: 0 },
       ],
+      archerUrl: 'https://archer.example.com/risks?app=identity-service',
     },
     changes: {
       deployCount: 41,
@@ -708,6 +805,18 @@ export const MOCK_APPLICATIONS: Application[] = [
       leadTime: 8,
       trend: 'up',
       history: generateChangeHistory('stable', 'down'),
+      events: [
+        { id: 'ids-1',  timestamp: '2026-02-25T07:45:00Z', type: 'deployment',    title: 'Deploy v9.4.0 — identity-service',    status: 'success', author: 'Amy Rodriguez', jiraRef: 'IDS-6601' },
+        { id: 'ids-2',  timestamp: '2026-02-24T13:00:00Z', type: 'deployment',    title: 'Deploy v5.2.3 — auth-provider',       status: 'success', author: 'Chris Lee',     jiraRef: 'IDS-6588' },
+        { id: 'ids-3',  timestamp: '2026-02-22T10:30:00Z', type: 'deployment',    title: 'Deploy v2.7.1 — sso-service',         status: 'success', author: 'Nina Patel',    jiraRef: 'IDS-6572' },
+        { id: 'ids-4',  timestamp: '2026-02-20T08:00:00Z', type: 'config-change', title: 'Enable PKCE for all OAuth flows',     status: 'success', author: 'Amy Rodriguez', jiraRef: 'IDS-6558' },
+        { id: 'ids-5',  timestamp: '2026-02-18T14:45:00Z', type: 'deployment',    title: 'Deploy v9.3.9 — identity-service',    status: 'success', author: 'Chris Lee',     jiraRef: 'IDS-6541' },
+        { id: 'ids-6',  timestamp: '2026-02-16T11:00:00Z', type: 'deployment',    title: 'Deploy v5.2.2 — auth-provider',       status: 'success', author: 'Nina Patel',    jiraRef: 'IDS-6525' },
+        { id: 'ids-7',  timestamp: '2026-02-14T09:30:00Z', type: 'deployment',    title: 'Deploy v2.7.0 — sso-service',         status: 'success', author: 'Amy Rodriguez', jiraRef: 'IDS-6510' },
+        { id: 'ids-8',  timestamp: '2026-02-12T13:15:00Z', type: 'deployment',    title: 'Deploy v9.3.8 — identity-service',    status: 'success', author: 'Chris Lee',     jiraRef: 'IDS-6495' },
+        { id: 'ids-9',  timestamp: '2026-02-09T10:00:00Z', type: 'deployment',    title: 'Deploy v5.2.1 — auth-provider',       status: 'success', author: 'Nina Patel',    jiraRef: 'IDS-6478' },
+        { id: 'ids-10', timestamp: '2026-02-05T15:30:00Z', type: 'deployment',    title: 'Deploy v9.3.7 — identity-service',    status: 'success', author: 'Amy Rodriguez', jiraRef: 'IDS-6460' },
+      ],
     },
     resiliency: { available: false },
     observability: { available: false },

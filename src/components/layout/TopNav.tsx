@@ -6,6 +6,7 @@ import {
   Button,
   Drawer,
   IconButton,
+  InputBase,
   List,
   ListItemButton,
   ListItemText,
@@ -16,6 +17,7 @@ import {
   useTheme,
 } from '@mui/material'
 import MenuIcon from '@mui/icons-material/Menu'
+import SearchIcon from '@mui/icons-material/Search'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { GlobalTimeRangeControl } from './GlobalTimeRangeControl'
 import { useDashboardStore } from '../../store/dashboardStore'
@@ -24,7 +26,8 @@ export const TOPBAR_HEIGHT = 56
 
 const NAV_ITEMS = [
   { label: 'Portfolio', path: '/portfolio' },
-  { label: 'Reports', path: '/reports' },
+  { label: 'Compare',   path: '/compare' },
+  { label: 'Reports',   path: '/reports' },
 ]
 
 function DevGridLogo({ onClick }: { onClick: () => void }) {
@@ -56,6 +59,47 @@ function DevGridLogo({ onClick }: { onClick: () => void }) {
           GRID
         </Box>
       </Typography>
+    </Box>
+  )
+}
+
+function GlobalSearch() {
+  const { filters, setSearchQuery } = useDashboardStore()
+  const navigate = useNavigate()
+  const location = useLocation()
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchQuery(e.target.value)
+    if (!location.pathname.startsWith('/portfolio')) {
+      navigate('/portfolio')
+    }
+  }
+
+  return (
+    <Box
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        bgcolor: 'grey.100',
+        borderRadius: 1,
+        px: 1,
+        height: 32,
+        minWidth: 200,
+        mx: 1.5,
+        border: '1px solid',
+        borderColor: 'transparent',
+        '&:focus-within': { borderColor: 'primary.main', bgcolor: '#fff' },
+        transition: 'all 0.15s',
+      }}
+    >
+      <SearchIcon sx={{ fontSize: 16, color: 'text.disabled', mr: 0.5 }} />
+      <InputBase
+        placeholder="Search applications…"
+        value={filters.searchQuery}
+        onChange={handleChange}
+        inputProps={{ 'aria-label': 'search applications' }}
+        sx={{ fontSize: 13, flex: 1 }}
+      />
     </Box>
   )
 }
@@ -172,6 +216,9 @@ export function TopNav() {
               ))}
             </Box>
           )}
+
+          {/* Global search */}
+          {!isMobile && <GlobalSearch />}
 
           <Box flexGrow={1} />
 

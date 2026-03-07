@@ -19,6 +19,13 @@ import AssessmentIcon from '@mui/icons-material/Assessment'
 import DownloadIcon from '@mui/icons-material/Download'
 import { useDashboardStore } from '../store/dashboardStore'
 import { timeRangeToLabel } from '../utils/statusHelpers'
+import { MOCK_APPLICATIONS } from '../data/mockData'
+import {
+  exportVulnerabilityReport,
+  exportIncidentReport,
+  exportEolReport,
+  exportJourneyReport,
+} from '../utils/csvExport'
 
 interface ReportCard {
   icon: React.ReactNode
@@ -27,6 +34,7 @@ interface ReportCard {
   category: string
   available: boolean
   lastGenerated?: string
+  exportKey?: 'vulnerability' | 'incident' | 'eol' | 'journey'
 }
 
 const REPORTS: ReportCard[] = [
@@ -38,6 +46,7 @@ const REPORTS: ReportCard[] = [
     category: 'Security',
     available: true,
     lastGenerated: 'Feb 24, 2026',
+    exportKey: 'vulnerability',
   },
   {
     icon: <BugReportIcon />,
@@ -47,6 +56,7 @@ const REPORTS: ReportCard[] = [
     category: 'Reliability',
     available: true,
     lastGenerated: 'Feb 24, 2026',
+    exportKey: 'incident',
   },
   {
     icon: <WarningAmberIcon />,
@@ -56,6 +66,7 @@ const REPORTS: ReportCard[] = [
     category: 'Risk',
     available: true,
     lastGenerated: 'Feb 23, 2026',
+    exportKey: 'eol',
   },
   {
     icon: <RouteIcon />,
@@ -65,6 +76,7 @@ const REPORTS: ReportCard[] = [
     category: 'Experience',
     available: true,
     lastGenerated: 'Feb 22, 2026',
+    exportKey: 'journey',
   },
   {
     icon: <SpeedIcon />,
@@ -106,9 +118,22 @@ export default function Reports() {
   const [toastOpen, setToastOpen] = useState(false)
   const [toastMsg, setToastMsg] = useState('')
   const timeRange = useDashboardStore((s) => s.filters.timeRange)
+  const persona = useDashboardStore((s) => s.persona)
 
-  function handleGenerate(title: string) {
-    setToastMsg(`Generating "${title}" for ${timeRangeToLabel(timeRange)}…`)
+  function handleGenerate(report: ReportCard) {
+    const apps =
+      persona === 'application-owner'
+        ? MOCK_APPLICATIONS.filter((a) => a.id === 'app-001')
+        : MOCK_APPLICATIONS
+
+    switch (report.exportKey) {
+      case 'vulnerability': exportVulnerabilityReport(apps); break
+      case 'incident':      exportIncidentReport(apps);      break
+      case 'eol':           exportEolReport(apps);           break
+      case 'journey':       exportJourneyReport(apps);       break
+    }
+
+    setToastMsg(`Downloaded "${report.title}" as CSV`)
     setToastOpen(true)
   }
 
@@ -204,7 +229,7 @@ export default function Reports() {
                   fullWidth
                   disabled={!report.available}
                   startIcon={<DownloadIcon />}
-                  onClick={() => handleGenerate(report.title)}
+                  onClick={() => handleGenerate(report)}
                   disableElevation
                 >
                   {report.available ? 'Generate Report' : 'Not yet available'}

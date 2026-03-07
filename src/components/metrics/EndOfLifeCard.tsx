@@ -1,5 +1,6 @@
-import { Box, Typography } from '@mui/material'
+import { Box, Link, Typography } from '@mui/material'
 import WarningAmberIcon from '@mui/icons-material/WarningAmber'
+import OpenInNewIcon from '@mui/icons-material/OpenInNew'
 import type { EndOfLifeMetric } from '../../types'
 import { KpiCard } from './KpiCard'
 
@@ -69,6 +70,21 @@ export function EndOfLifeCard({ metric, loading, onClick }: EndOfLifeCardProps) 
           {metric.softwareCount}
         </Typography>
       </Box>
+
+      {metric.jiraUrl && (
+        <Box display="flex" justifyContent="flex-end" mt={0.5}>
+          <Link
+            href={metric.jiraUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            underline="hover"
+            sx={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 0.25, color: 'primary.main' }}
+          >
+            View in Jira
+            <OpenInNewIcon sx={{ fontSize: 11 }} />
+          </Link>
+        </Box>
+      )}
     </KpiCard>
   )
 }

@@ -6,6 +6,7 @@ import { AppShell } from '../components/layout/AppShell'
 const PortfolioOverview   = lazy(() => import('../pages/PortfolioOverview'))
 const ApplicationOverview = lazy(() => import('../pages/ApplicationOverview'))
 const Reports             = lazy(() => import('../pages/Reports'))
+const AppComparison       = lazy(() => import('../pages/AppComparison'))
 
 function PageLoader() {
   return (
@@ -46,6 +47,14 @@ export const router = createBrowserRouter([
         element: (
           <Suspense fallback={<PageLoader />}>
             <Reports />
+          </Suspense>
+        ),
+      },
+      {
+        path: '/compare',
+        element: (
+          <Suspense fallback={<PageLoader />}>
+            <AppComparison />
           </Suspense>
         ),
       },

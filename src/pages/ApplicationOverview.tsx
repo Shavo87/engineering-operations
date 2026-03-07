@@ -13,6 +13,11 @@ import {
   Tabs,
   Typography,
 } from '@mui/material'
+import OpenInNewIcon from '@mui/icons-material/OpenInNew'
+import RocketLaunchIcon from '@mui/icons-material/RocketLaunch'
+import ReplayIcon from '@mui/icons-material/Replay'
+import BugReportIcon from '@mui/icons-material/BugReport'
+import SettingsIcon from '@mui/icons-material/Settings'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useApplication } from '../hooks/useApplicationData'
 import { useApplicationSummaries } from '../hooks/useApplicationData'
@@ -371,38 +376,126 @@ function ExceptionsDetail({ app }: { app: Application }) {
           </Box>
         </Box>
       ))}
+      {app.exceptions.archerUrl && (
+        <Box display="flex" justifyContent="flex-end" mt={1}>
+          <Link
+            href={app.exceptions.archerUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            underline="hover"
+            sx={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 0.25, color: 'primary.main' }}
+          >
+            Open in Archer
+            <OpenInNewIcon sx={{ fontSize: 11 }} />
+          </Link>
+        </Box>
+      )}
     </Paper>
   )
 }
 
+function formatEventTime(timestamp: string): string {
+  const diff = Date.now() - new Date(timestamp).getTime()
+  const days = Math.floor(diff / 86400000)
+  if (days === 0) return 'Today'
+  if (days === 1) return 'Yesterday'
+  return `${days}d ago`
+}
+
 function ChangeDetail({ app }: { app: Application }) {
+  const [tab, setTab] = useState(0)
+
+  const TYPE_ICONS: Record<string, React.ReactNode> = {
+    deployment:      <RocketLaunchIcon sx={{ fontSize: 16 }} />,
+    rollback:        <ReplayIcon sx={{ fontSize: 16 }} />,
+    hotfix:          <BugReportIcon sx={{ fontSize: 16 }} />,
+    'config-change': <SettingsIcon sx={{ fontSize: 16 }} />,
+  }
+
   return (
     <Paper elevation={0} sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
       <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
         Change / DORA — Detail
       </Typography>
-      <Box display="flex" flexDirection="column" gap={0.75} mb={1.5}>
-        {[
-          { label: 'Deploy Count (30d)', value: app.changes.deployCount },
-          { label: 'Change Failure Rate', value: formatPercent(app.changes.failureRate) },
-          { label: 'Mean Time to Restore', value: formatHours(app.changes.mtr) },
-          { label: 'Lead Time (avg)', value: formatHours(app.changes.leadTime) },
-        ].map((row) => (
-          <Box key={row.label} display="flex" justifyContent="space-between">
-            <Typography variant="body2" color="text.secondary">{row.label}</Typography>
-            <Typography variant="body2" sx={{ fontWeight: 600 }}>{row.value}</Typography>
+      <Tabs
+        value={tab}
+        onChange={(_, v) => setTab(v)}
+        sx={{ mb: 1.5, minHeight: 32 }}
+        TabIndicatorProps={{ style: { height: 2 } }}
+      >
+        <Tab label="Overview" sx={{ minHeight: 32, py: 0, fontSize: 12, textTransform: 'none' }} />
+        <Tab label="Feed" sx={{ minHeight: 32, py: 0, fontSize: 12, textTransform: 'none' }} />
+      </Tabs>
+
+      {tab === 0 && (
+        <>
+          <Box display="flex" flexDirection="column" gap={0.75} mb={1.5}>
+            {[
+              { label: 'Deploy Count (30d)', value: app.changes.deployCount },
+              { label: 'Change Failure Rate', value: formatPercent(app.changes.failureRate) },
+              { label: 'Mean Time to Restore', value: formatHours(app.changes.mtr) },
+              { label: 'Lead Time (avg)', value: formatHours(app.changes.leadTime) },
+            ].map((row) => (
+              <Box key={row.label} display="flex" justifyContent="space-between">
+                <Typography variant="body2" color="text.secondary">{row.label}</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>{row.value}</Typography>
+              </Box>
+            ))}
           </Box>
-        ))}
-      </Box>
-      <Typography variant="caption" color="text.secondary" mb={0.5} display="block">
-        Change failure rate trend (30d)
-      </Typography>
-      <Sparkline
-        data={app.changes.history.map((p) => p.failureRate)}
-        color="#E65100"
-        width={240}
-        height={40}
-      />
+          <Typography variant="caption" color="text.secondary" mb={0.5} display="block">
+            Change failure rate trend (30d)
+          </Typography>
+          <Sparkline
+            data={app.changes.history.map((p) => p.failureRate)}
+            color="#E65100"
+            width={240}
+            height={40}
+          />
+        </>
+      )}
+
+      {tab === 1 && (
+        <Box sx={{ maxHeight: 320, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+          {app.changes.events.map((ev) => {
+            const successColor = '#2E7D32'
+            const failColor = '#C62828'
+            const borderColor = ev.status === 'success' ? successColor : failColor
+            return (
+              <Box
+                key={ev.id}
+                display="flex"
+                gap={1}
+                alignItems="flex-start"
+                sx={{ borderLeft: `3px solid ${borderColor}`, pl: 1, py: 0.5 }}
+              >
+                <Box sx={{ color: borderColor, mt: 0.25, flexShrink: 0 }}>
+                  {TYPE_ICONS[ev.type]}
+                </Box>
+                <Box flexGrow={1} minWidth={0}>
+                  <Typography variant="body2" sx={{ fontWeight: 600, lineHeight: 1.3 }}>
+                    {ev.title}
+                  </Typography>
+                  <Box display="flex" alignItems="center" gap={0.5} mt={0.25} flexWrap="wrap">
+                    <Chip label={ev.type} size="small" sx={{ fontSize: 10, height: 18 }} />
+                    <Chip
+                      label={ev.status}
+                      size="small"
+                      color={ev.status === 'success' ? 'success' : 'error'}
+                      sx={{ fontSize: 10, height: 18 }}
+                    />
+                    {ev.jiraRef && (
+                      <Typography variant="caption" color="text.secondary">{ev.jiraRef}</Typography>
+                    )}
+                  </Box>
+                  <Typography variant="caption" color="text.disabled">
+                    {ev.author} · {formatEventTime(ev.timestamp)}
+                  </Typography>
+                </Box>
+              </Box>
+            )
+          })}
+        </Box>
+      )}
     </Paper>
   )
 }

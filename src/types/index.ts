@@ -27,6 +27,7 @@ export interface VulnerabilityMetric {
   criticalOutsideSLA: number
   trend: Trend
   history: TimeSeriesPoint[]
+  jiraUrl?: string
 }
 
 // ─── Incidents ────────────────────────────────────────────────────────────────
@@ -38,6 +39,7 @@ export interface IncidentMetric {
   mttr: number // hours
   trend: Trend
   history: TimeSeriesPoint[]
+  jiraUrl?: string
 }
 
 // ─── End of Life ──────────────────────────────────────────────────────────────
@@ -50,6 +52,7 @@ export interface EndOfLifeMetric {
   expiringWithin90Days: number
   trend: Trend
   history: TimeSeriesPoint[]
+  jiraUrl?: string
 }
 
 // ─── Journey Scores ───────────────────────────────────────────────────────────
@@ -100,9 +103,20 @@ export interface ArcherExceptionMetric {
   byRiskLevel: ArcherExceptionBucket[]
   trend: Trend
   history: TimeSeriesPoint[]
+  archerUrl?: string
 }
 
 // ─── Change / DORA ────────────────────────────────────────────────────────────
+
+export interface ChangeEvent {
+  id: string
+  timestamp: string // ISO datetime e.g. "2026-02-25T14:32:00Z"
+  type: 'deployment' | 'rollback' | 'hotfix' | 'config-change'
+  title: string
+  status: 'success' | 'failed'
+  author: string
+  jiraRef?: string
+}
 
 export interface ChangeMetric {
   deployCount: number
@@ -116,6 +130,7 @@ export interface ChangeMetric {
     failureRate: number
     deployCount: number
   }>
+  events: ChangeEvent[]
 }
 
 // ─── Resiliency / Observability (placeholders) ────────────────────────────────
@@ -198,6 +213,7 @@ export interface ApplicationSummary {
 export type SortField =
   | 'name'
   | 'overallScore'
+  | 'healthStatus'
   | 'criticalVulnsOutsideSLA'
   | 'p1Incidents'
   | 'eolExpired'

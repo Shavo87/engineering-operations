@@ -111,7 +111,7 @@ function appToSummary(app: Application): ApplicationSummary {
 
 // ─── Public hooks ─────────────────────────────────────────────────────────────
 
-export function useApplication(appId: string) {
+export function useApplication(appId: string, options?: { enabled?: boolean }) {
   const timeRange = useDashboardStore((s) => s.filters.timeRange)
 
   return useQuery<Application>({
@@ -123,6 +123,7 @@ export function useApplication(appId: string) {
       return applyTimeRange(app, timeRange)
     },
     staleTime: 5 * 60 * 1000,
+    enabled: options?.enabled ?? true,
   })
 }
 

@@ -1,28 +1,30 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  Alert,
   Box,
+  Button,
   Chip,
   CircularProgress,
   Divider,
   Grid,
-  InputAdornment,
   MenuItem,
   Paper,
   Select,
   Skeleton,
   Tab,
   Tabs,
-  TextField,
   Typography,
 } from '@mui/material'
-import SearchIcon from '@mui/icons-material/Search'
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward'
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward'
+import CompareArrowsIcon from '@mui/icons-material/CompareArrows'
+import { useNavigate } from 'react-router-dom'
 import { usePortfolio } from '../hooks/useApplicationData'
 import { useApplicationSummaries } from '../hooks/useApplicationData'
 import { useDashboardStore } from '../store/dashboardStore'
 import { AppCard } from '../components/portfolio/AppCard'
-import type { ApplicationSummary, SortField } from '../types'
+import type { Application, ApplicationSummary, SortField, TimeRange, Trend } from '../types'
+import { LineChart } from '@mui/x-charts/LineChart'
 import {
   healthToChipColor,
   HEALTH_COLORS,
@@ -36,42 +38,91 @@ import {
   aggregateP1Incidents,
   aggregateEolExpired,
   averageJourneyScore,
+  aggregateTrend,
   scoreToHealth,
   timeRangeToLabel,
+  computePortfolioScoreHistory,
 } from '../utils/statusHelpers'
+
+// ─── Critical alert banner ────────────────────────────────────────────────────
+
+function CriticalAlertBanner({
+  critVulnApps,
+  p1Apps,
+  onDismiss,
+}: {
+  critVulnApps: ApplicationSummary[]
+  p1Apps: ApplicationSummary[]
+  onDismiss: () => void
+}) {
+  const lines: string[] = []
+  if (critVulnApps.length > 0)
+    lines.push(`Critical vulns outside SLA: ${critVulnApps.map(a => a.name).join(', ')}`)
+  if (p1Apps.length > 0)
+    lines.push(`Open P1 incidents: ${p1Apps.map(a => a.name).join(', ')}`)
+
+  return (
+    <Alert severity="error" onClose={onDismiss} sx={{ mb: 2, fontSize: 13 }}>
+      <strong>Action required</strong>
+      {lines.map(line => (
+        <Box key={line} component="div" sx={{ mt: 0.25 }}>· {line}</Box>
+      ))}
+    </Alert>
+  )
+}
 
 // ─── Aggregate KPI strip ──────────────────────────────────────────────────────
 
+function TrendIndicator({ trend, isPositiveUp }: { trend: Trend; isPositiveUp: boolean }) {
+  if (trend === 'stable') {
+    return (
+      <Typography variant="caption" sx={{ color: 'text.disabled' }}>
+        → Stable
+      </Typography>
+    )
+  }
+  const isImproving = isPositiveUp ? trend === 'up' : trend === 'down'
+  return (
+    <Typography variant="caption" sx={{ color: isImproving ? '#2E7D32' : '#C62828', fontWeight: 600 }}>
+      {trend === 'up' ? '↑' : '↓'} {isImproving ? 'Improving' : 'Worsening'}
+    </Typography>
+  )
+}
+
 function AggregateKpiStrip({ summaries }: { summaries: ApplicationSummary[] }) {
-  const critVulns = aggregateCriticalVulns(summaries)
-  const p1Inc = aggregateP1Incidents(summaries)
-  const eolExp = aggregateEolExpired(summaries)
-  const avgJourney = averageJourneyScore(summaries)
+  const critVulns    = aggregateCriticalVulns(summaries)
+  const p1Inc        = aggregateP1Incidents(summaries)
+  const eolExp       = aggregateEolExpired(summaries)
+  const avgJourney   = averageJourneyScore(summaries)
 
   const kpis = [
     {
       label: 'Critical Vulns Outside SLA',
       value: critVulns,
-      isAlert: critVulns > 0,
       color: critVulns > 0 ? '#C62828' : '#2E7D32',
+      trend: aggregateTrend(summaries.map(s => s.vulnTrend)),
+      isPositiveUp: false,
     },
     {
       label: 'Open P1 Incidents',
       value: p1Inc,
-      isAlert: p1Inc > 0,
       color: p1Inc > 0 ? '#C62828' : '#2E7D32',
+      trend: aggregateTrend(summaries.map(s => s.incidentTrend)),
+      isPositiveUp: false,
     },
     {
       label: 'EOL Already Expired',
       value: eolExp,
-      isAlert: eolExp > 0,
       color: eolExp > 0 ? '#C62828' : '#2E7D32',
+      trend: aggregateTrend(summaries.map(s => s.eolTrend)),
+      isPositiveUp: false,
     },
     {
       label: 'Avg Journey Score',
       value: avgJourney,
-      isAlert: false,
       color: HEALTH_COLORS[scoreToHealth(avgJourney)],
+      trend: aggregateTrend(summaries.map(s => s.journeyTrend)),
+      isPositiveUp: true,
     },
   ]
 
@@ -89,19 +140,91 @@ function AggregateKpiStrip({ summaries }: { summaries: ApplicationSummary[] }) {
               textAlign: 'center',
             }}
           >
-            <Typography
-              variant="h4"
-              sx={{ fontWeight: 700, color: kpi.color }}
-            >
+            <Typography variant="h4" sx={{ fontWeight: 700, color: kpi.color }}>
               {kpi.value}
             </Typography>
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" color="text.secondary" display="block">
               {kpi.label}
             </Typography>
+            <Box mt={0.5}>
+              <TrendIndicator trend={kpi.trend} isPositiveUp={kpi.isPositiveUp} />
+            </Box>
           </Paper>
         </Grid>
       ))}
     </Grid>
+  )
+}
+
+// ─── Portfolio Score Trend ────────────────────────────────────────────────────
+
+function PortfolioScoreTrend({
+  apps,
+  timeRange,
+}: {
+  apps: Application[]
+  timeRange: TimeRange
+}) {
+  const data = useMemo(
+    () => computePortfolioScoreHistory(apps, timeRange),
+    [apps, timeRange],
+  )
+
+  if (data.length === 0) {
+    return (
+      <Typography color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>
+        No historical data available.
+      </Typography>
+    )
+  }
+
+  const current = data[data.length - 1].value
+  const start   = data[0].value
+  const delta   = current - start
+
+  return (
+    <Box>
+      <Box display="flex" gap={4} mb={2} alignItems="flex-end">
+        <Box>
+          <Typography variant="h4" fontWeight={700} color={HEALTH_COLORS[scoreToHealth(current)]}>
+            {current}
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            Current avg journey score
+          </Typography>
+        </Box>
+        <Box>
+          <Typography variant="h5" fontWeight={600} color={delta >= 0 ? '#2E7D32' : '#C62828'}>
+            {delta >= 0 ? '+' : ''}{delta}
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            vs start of {timeRangeToLabel(timeRange).toLowerCase()}
+          </Typography>
+        </Box>
+      </Box>
+      <LineChart
+        height={240}
+        series={[
+          {
+            data: data.map(d => d.value),
+            label: 'Avg Journey Score',
+            color: '#1565C0',
+            showMark: false,
+          },
+        ]}
+        xAxis={[
+          {
+            data: data.map(d => d.date),
+            scaleType: 'point',
+            tickInterval: (_: unknown, i: number) => i % Math.ceil(data.length / 6) === 0,
+            valueFormatter: (v: string) =>
+              new Date(v).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          },
+        ]}
+        yAxis={[{ min: 0, max: 100 }]}
+        sx={{ width: '100%' }}
+      />
+    </Box>
   )
 }
 
@@ -284,6 +407,7 @@ function WorstPerformers({ summaries }: { summaries: ApplicationSummary[] }) {
 // ─── Main page ────────────────────────────────────────────────────────────────
 
 const SORT_OPTIONS: { label: string; value: SortField }[] = [
+  { label: 'Health Status', value: 'healthStatus' },
   { label: 'Overall Score', value: 'overallScore' },
   { label: 'Name', value: 'name' },
   { label: 'Critical Vulns', value: 'criticalVulnsOutsideSLA' },
@@ -294,6 +418,13 @@ const SORT_OPTIONS: { label: string; value: SortField }[] = [
   { label: 'Change Failure Rate', value: 'changeFailureRate' },
 ]
 
+const HEALTH_SORT_ORDER: Record<string, number> = {
+  critical: 0,
+  warning:  1,
+  healthy:  2,
+  unknown:  3,
+}
+
 type HealthFilter = 'all' | 'critical' | 'warning' | 'healthy'
 
 // Maps persona → the owner name used in mock data
@@ -302,6 +433,7 @@ const PERSONA_OWNER: Partial<Record<string, string>> = {
 }
 
 export default function PortfolioOverview() {
+  const navigate = useNavigate()
   const { data: portfolio, isLoading: portfolioLoading } = usePortfolio('portfolio-001')
   const { data: summaries, isLoading: summariesLoading } = useApplicationSummaries()
   const { filters, setSearchQuery, setSortBy, toggleSortDirection } = useDashboardStore()
@@ -309,13 +441,14 @@ export default function PortfolioOverview() {
   const persona = useDashboardStore((s) => s.persona)
   const [tab, setTab] = useState(0)
   const [healthFilter, setHealthFilter] = useState<HealthFilter>('all')
+  const [alertDismissed, setAlertDismissed] = useState(false)
 
   const isAppOwner = persona === 'application-owner'
   const ownerName = PERSONA_OWNER[persona]
 
-  // Reset tab when switching to app-owner (no Worst Performers tab available)
+  // Reset tab when switching to app-owner (no Worst Performers tab available at index 3)
   useEffect(() => {
-    if (isAppOwner && tab === 2) setTab(0)
+    if (isAppOwner && tab === 3) setTab(0)
   }, [isAppOwner, tab])
 
   // Filter summaries to only the persona's own apps when in app-owner mode
@@ -324,6 +457,20 @@ export default function PortfolioOverview() {
     if (!ownerName) return summaries
     return summaries.filter((s) => s.owner === ownerName)
   }, [summaries, ownerName])
+
+  // Persona-filtered full Application objects for the Score Trend chart
+  const visibleAppIds = useMemo(() => new Set(visibleSummaries.map(s => s.id)), [visibleSummaries])
+  const visibleApps = useMemo(
+    () => (portfolio?.applications ?? []).filter(a => visibleAppIds.has(a.id)),
+    [portfolio, visibleAppIds],
+  )
+
+  // Reset alert when visible data changes (persona/time-range switch)
+  useEffect(() => { setAlertDismissed(false) }, [visibleSummaries])
+
+  const critVulnApps = visibleSummaries.filter(s => s.criticalVulnsOutsideSLA > 0)
+  const p1Apps       = visibleSummaries.filter(s => s.p1Incidents > 0)
+  const hasAlerts    = critVulnApps.length > 0 || p1Apps.length > 0
 
   // Count apps per health status for chip badges (within visible scope)
   const healthCounts = useMemo(() => {
@@ -344,9 +491,14 @@ export default function PortfolioOverview() {
     }
     result = [...result].sort((a, b) => {
       const field = filters.sortBy
-      const av = a[field as keyof ApplicationSummary] as number | string
-      const bv = b[field as keyof ApplicationSummary] as number | string
-      let cmp = av < bv ? -1 : av > bv ? 1 : 0
+      let cmp: number
+      if (field === 'healthStatus') {
+        cmp = HEALTH_SORT_ORDER[a.healthStatus] - HEALTH_SORT_ORDER[b.healthStatus]
+      } else {
+        const av = a[field as keyof ApplicationSummary] as number | string
+        const bv = b[field as keyof ApplicationSummary] as number | string
+        cmp = av < bv ? -1 : av > bv ? 1 : 0
+      }
       if (filters.sortDirection === 'desc') cmp = -cmp
       return cmp
     })
@@ -391,6 +543,15 @@ export default function PortfolioOverview() {
         </Typography>
       </Box>
 
+      {/* Critical alert banner */}
+      {!alertDismissed && hasAlerts && (
+        <CriticalAlertBanner
+          critVulnApps={critVulnApps}
+          p1Apps={p1Apps}
+          onDismiss={() => setAlertDismissed(true)}
+        />
+      )}
+
       {/* KPI strip — scoped to visible apps */}
       {visibleSummaries.length > 0 ? (
         <AggregateKpiStrip summaries={visibleSummaries} />
@@ -408,28 +569,15 @@ export default function PortfolioOverview() {
       <Tabs value={tab} onChange={(_e, v) => setTab(v)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
         <Tab label="Applications" />
         <Tab label="Risk Heatmap" />
+        <Tab label="Score Trend" />
         {!isAppOwner && <Tab label="Worst Performers" />}
       </Tabs>
 
       {/* Tab: Applications */}
       {tab === 0 && (
         <>
-          {/* Search + sort controls */}
+          {/* Sort controls */}
           <Box display="flex" gap={1.5} mb={2} flexWrap="wrap" alignItems="center">
-            <TextField
-              size="small"
-              placeholder="Search applications…"
-              value={filters.searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchIcon fontSize="small" />
-                  </InputAdornment>
-                ),
-              }}
-              sx={{ minWidth: 220 }}
-            />
             <Select
               size="small"
               value={filters.sortBy}
@@ -462,6 +610,15 @@ export default function PortfolioOverview() {
                 {filters.sortDirection === 'asc' ? 'Asc' : 'Desc'}
               </Typography>
             </Box>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<CompareArrowsIcon />}
+              onClick={() => navigate('/compare')}
+              sx={{ textTransform: 'none', fontWeight: 600, fontSize: 13 }}
+            >
+              Compare Apps
+            </Button>
             <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto' }}>
               Showing {filtered.length} of {visibleSummaries.length}
             </Typography>
@@ -501,6 +658,21 @@ export default function PortfolioOverview() {
                 </Grid>
               ))}
             </Grid>
+          ) : filtered.length === 0 ? (
+            <Box display="flex" flexDirection="column" alignItems="center" py={8} gap={1.5}>
+              <Typography variant="body1" color="text.secondary">
+                No applications match your filters.
+              </Typography>
+              {(filters.searchQuery || healthFilter !== 'all') && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={() => { setSearchQuery(''); setHealthFilter('all') }}
+                >
+                  Clear filters
+                </Button>
+              )}
+            </Box>
           ) : (
             <Grid container spacing={2}>
               {filtered.map((s) => (
@@ -527,8 +699,22 @@ export default function PortfolioOverview() {
         </Paper>
       )}
 
+      {/* Tab: Score Trend */}
+      {tab === 2 && (
+        <Paper elevation={0} sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 2 }}>
+            Portfolio Score Trend — {timeRangeToLabel(timeRange)}
+          </Typography>
+          {portfolioLoading ? (
+            <CircularProgress />
+          ) : (
+            <PortfolioScoreTrend apps={visibleApps} timeRange={timeRange} />
+          )}
+        </Paper>
+      )}
+
       {/* Tab: Worst Performers (portfolio-owner only) */}
-      {tab === 2 && !isAppOwner && (
+      {tab === 3 && !isAppOwner && (
         <>
           <Divider sx={{ mb: 2 }} />
           {summariesLoading ? (
